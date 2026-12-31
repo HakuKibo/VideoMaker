@@ -9,7 +9,8 @@ import cartes
 import soustitres
 from projet import HAUTEUR, IMAGES, IPS, LARGEUR, Erreur, fichier_du_projet
 
-MOUVEMENTS = ("avant", "arriere", "gauche", "droite")
+MOUVEMENTS = ("avant", "arriere")  # en alternance, sauf choix contraire
+ENCODAGE_PLAN = ("-c:v", "libx264", "-preset", "veryfast", "-crf", "17", "-r", IPS)
 
 
 @cache
@@ -56,7 +57,7 @@ def decouper(short, minutage):
     return plans
 
 
-def _cadre(largeur, hauteur, entier):
+def cadre(largeur, hauteur, entier):
     """Remplit l'écran vertical, ou montre tout le visuel sur un fond flou."""
     remplir = f"scale={largeur}:{hauteur}:force_original_aspect_ratio=increase,crop={largeur}:{hauteur}"
     if not entier:
@@ -85,30 +86,40 @@ def rendre_plan(dossier, plan, numero):
         x = {"gauche": f"(iw-iw/zoom)*(1-{p})", "droite": f"(iw-iw/zoom)*{p}"}.get(mouvement, "(iw-iw/zoom)/2")
         # Image doublée avant le zoom, sinon le mouvement tremble.
         filtre = (
-            f"{_cadre(LARGEUR * 2, HAUTEUR * 2, entier)},"
+            f"{cadre(LARGEUR * 2, HAUTEUR * 2, entier)},"
             f"zoompan=z='{zoom}':x='{x}':y='(ih-ih/zoom)/2':d={n}:s={LARGEUR}x{HAUTEUR}:fps={IPS}"
         )
         entree = ["-i", source]
     else:
-        filtre = f"{_cadre(LARGEUR, HAUTEUR, entier)},fps={IPS}"
+        filtre = f"{cadre(LARGEUR, HAUTEUR, entier)},fps={IPS}"
         entree = ["-stream_loop", "-1", "-ss", visuel.get("debut", 0), "-i", source]
     lancer([*entree, "-filter_complex", f"{filtre},format=yuv420p[v]", "-map", "[v]", "-an", "-frames:v", n,
-            "-c:v", "libx264", "-preset", "veryfast", "-crf", "17", "-r", IPS, sortie], dossier)
+            *ENCODAGE_PLAN, sortie], dossier)
     return sortie
+
+
+def vider_plans(dossier):
+    shutil.rmtree(dossier / "sortie" / "plans", ignore_errors=True)
+    (dossier / "sortie" / "plans").mkdir(parents=True)
 
 
 def monter(dossier, short):
     minutage = lire_minutage(dossier, short)
-    sortie = dossier / "sortie"
-    shutil.rmtree(sortie / "plans", ignore_errors=True)
-    (sortie / "plans").mkdir()
+    vider_plans(dossier)
     plans = decouper(short, minutage)
     print(f"Rendu de {len(plans)} plans…", flush=True)
     with ThreadPoolExecutor(2) as groupe:
         fichiers = list(groupe.map(lambda x: rendre_plan(dossier, x[1], x[0]), enumerate(plans, 1)))
     for plan, fichier in zip(plans, fichiers):
         plan["fichier"] = fichier
+    assembler(dossier, short, plans, minutage)
+    return plans
 
+
+def assembler(dossier, short, plans, minutage):
+    """Colle les plans, ajoute la voix, la musique et les sous-titres."""
+    sortie = dossier / "sortie"
+    fichiers = [p["fichier"] for p in plans]
     soustitres.ecrire_ass(short, minutage, sortie / "sous-titres.ass")
     soustitres.ecrire_srt(minutage, sortie / "sous-titres.srt", short["style"]["mots_par_ligne"])
     # Chemins relatifs : les « : » de Windows cassent les filtres ffmpeg.
@@ -136,4 +147,3 @@ def monter(dossier, short):
             "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
             "-movflags", "+faststart", "sortie/short.mp4"], dossier)
     (sortie / "liste.txt").unlink()
-    return plans, minutage

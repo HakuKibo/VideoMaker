@@ -65,7 +65,7 @@ def main():
     if a.action in ("monter", "tout"):
         import export
         import montage
-        plans, _ = montage.monter(dossier, short)
+        plans = montage.monter(dossier, short)
         export.exporter(dossier, short, plans)
         print(f"Vidéo prête : {dossier / 'sortie' / 'short.mp4'}")
 

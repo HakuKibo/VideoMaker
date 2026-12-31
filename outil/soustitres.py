@@ -70,7 +70,7 @@ def ecrire_ass(short, minutage, chemin):
         f"Style: Mots,Montserrat ExtraBold,{taille},&H00FFFFFF,&H00FFFFFF,&H00101010,&H80000000,"
         "0,0,0,0,100,100,0,0,1,8,3,2,110,110,620,1",
         f"Style: Accroche,Montserrat ExtraBold,{round(taille * 0.65)},&H00101010,&H00101010,&H00FFFFFF,&H00FFFFFF,"
-        "0,0,0,0,100,100,0,0,3,22,0,8,110,110,300,1",
+        "0,0,0,0,100,100,0,0,3,22,0,8,110,110,{style.get('marge_accroche', 300)},1",
         "", "[Events]",
         "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
     ]

@@ -3,11 +3,14 @@ import json
 import sys
 import tempfile
 import unittest
+import wave
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "outil"))
+import derush  # noqa: E402
+import ecoute  # noqa: E402
 import export  # noqa: E402
 import images  # noqa: E402
 import montage  # noqa: E402
@@ -55,11 +58,44 @@ class Montage(unittest.TestCase):
     def test_xml(self):
         with tempfile.TemporaryDirectory() as d:
             cible = Path(d) / "t.xml"
+            (Path(d) / "sortie").mkdir()
+            with wave.open(str(Path(d) / "sortie" / "voix.wav"), "wb") as f:
+                f.setparams((2, 2, 48000, 0, "NONE", ""))
             plans = [{"fichier": "a b.mp4", "debut": 0, "images": 30}]
             export.ecrire_xml(Path(d).resolve(), "Chats & chiens", plans, cible)
             racine = ET.parse(cible).getroot()
             self.assertEqual(racine.findtext("sequence/name"), "Chats & chiens")
             self.assertIn("a%20b.mp4", racine.findtext(".//pathurl"))
+
+
+class Derush(unittest.TestCase):
+    def test_recoller(self):
+        bouts = [(" J", 0, 1), ("'ai", 1, 2), (" vu", 2, 3), (" ?", 3, 9)]
+        self.assertEqual(ecoute.recoller(bouts), [mot("J'ai", 0, 2), mot("vu\u00a0?", 2, 3)])
+
+    def test_enleve_les_blancs_mais_pas_le_bruit(self):
+        mots = [mot("a", 1.0, 1.5), mot("b", 4.0, 4.5)]
+        calme = [-60.0] * 40
+        self.assertEqual(derush.intervalles(mots, 0.5, 5.5, calme, -40), [(0.88, 1.72), (3.88, 4.72)])
+        cri = [*calme[:11], -5.0, *calme[12:]]
+        self.assertEqual(derush.intervalles(mots, 0.5, 5.5, cri, -40), [(0.88, 4.72)])
+        self.assertEqual(derush.intervalles(mots, 0.5, 5.5, calme, -40, False), [(0.5, 5.5)])
+
+    def test_mots_replaces_apres_coupe(self):
+        analyse = {"duree": 10, "volume": [-20.0] * 4 + [-60.0] * 12 + [-20.0] * 24,
+                   "mots": [mot("Un", 0.5, 1.0), mot("lien.", 4.0, 4.5)]}
+        short = {"segments": [{"debut": 0.2, "fin": 4.5}], "corrections": {"lien": "chien"}}
+        plans, minutage = derush.preparer(short, analyse)
+        self.assertEqual(len(plans), 2)
+        dernier = minutage["scenes"][1]["mots"][0]
+        self.assertEqual(dernier["mot"], "chien.")
+        self.assertAlmostEqual(dernier["debut"], plans[1]["debut"] / 30 + 0.12, places=2)
+
+    def test_zone_refusee(self):
+        short = {"nom": "x", "segments": [{"debut": 0, "fin": 1}],
+                 "cadrage": {"mode": "double", "haut": [0.9, 0, 0.5, 1], "bas": [0, 0, 1, 1]}}
+        with self.assertRaises(projet.Erreur):
+            derush.verifier([short], {"duree": 5})
 
 
 class Projet(unittest.TestCase):

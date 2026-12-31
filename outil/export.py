@@ -1,5 +1,6 @@
 """Projet retouchable : XML pour DaVinci Resolve, fichiers numérotés pour CapCut."""
 import shutil
+import wave
 import xml.etree.ElementTree as ET
 
 from projet import HAUTEUR, IPS, LARGEUR, credits
@@ -28,7 +29,7 @@ def _format_video(parent):
     _cadence(c)
 
 
-def _clip(piste, identifiant, chemin, debut, duree, genre):
+def _clip(piste, identifiant, chemin, debut, duree, genre, son=None):
     clip = _ajouter(piste, "clipitem", id=identifiant)
     _ajouter(clip, "name", chemin.name)
     _ajouter(clip, "duration", duree)
@@ -48,14 +49,17 @@ def _clip(piste, identifiant, chemin, debut, duree, genre):
     else:
         c = _ajouter(media, "samplecharacteristics")
         _ajouter(c, "depth", 16)
-        _ajouter(c, "samplerate", 24000)
-        _ajouter(media, "channelcount", 1)
+        _ajouter(c, "samplerate", son["taux"])
+        _ajouter(media, "channelcount", son["canaux"])
         source = _ajouter(clip, "sourcetrack")
         _ajouter(source, "mediatype", "audio")
-        _ajouter(source, "trackindex", 1)
+        _ajouter(source, "trackindex", son["piste"])
 
 
 def ecrire_xml(dossier, titre, plans, cible):
+    voix = dossier / "sortie" / "voix.wav"
+    with wave.open(str(voix)) as f:
+        taux, canaux = f.getframerate(), f.getnchannels()
     total = sum(p["images"] for p in plans)
     racine = ET.Element("xmeml", version="5")
     sequence = _ajouter(racine, "sequence", id="sequence-1")
@@ -68,8 +72,10 @@ def ecrire_xml(dossier, titre, plans, cible):
     piste = _ajouter(video, "track")
     for n, plan in enumerate(plans, 1):
         _clip(piste, f"plan-{n}", dossier / plan["fichier"], plan["debut"], plan["images"], "video")
-    audio = _ajouter(_ajouter(media, "audio"), "track")
-    _clip(audio, "voix", dossier / "sortie" / "voix.wav", 0, total, "audio")
+    audio = _ajouter(media, "audio")
+    for canal in range(1, canaux + 1):
+        son = {"taux": taux, "canaux": canaux, "piste": canal}
+        _clip(_ajouter(audio, "track"), f"voix-{canal}", voix, 0, total, "audio", son)
     ET.indent(racine)
     contenu = ET.tostring(racine, encoding="unicode")
     cible.write_text(f'<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE xmeml>\n{contenu}\n', encoding="utf-8")
@@ -77,7 +83,7 @@ def ecrire_xml(dossier, titre, plans, cible):
 
 def ecrire_credits(dossier, short, cible):
     connus = credits(dossier)
-    noms = [v["fichier"] for s in short["scenes"] for v in s["visuels"] if "fichier" in v]
+    noms = [v["fichier"] for s in short.get("scenes", []) for v in s["visuels"] if "fichier" in v]
     if short.get("musique"):
         noms.append(short["musique"])
     lignes = []
@@ -88,7 +94,9 @@ def ecrire_credits(dossier, short, cible):
                 c.get("licence_url"), c.get("page")))))
         else:
             lignes.append(f"{nom} : origine à compléter")
-    cible.write_text("\n".join([*lignes, CREDIT_VOIX]) + "\n", encoding="utf-8")
+    if "scenes" in short:  # voix de synthèse : seulement pour un short créé depuis un sujet
+        lignes.append(CREDIT_VOIX)
+    cible.write_text("\n".join(lignes) + "\n", encoding="utf-8")
 
 
 def exporter(dossier, short, plans):

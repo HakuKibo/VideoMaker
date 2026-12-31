@@ -1,0 +1,253 @@
+#!/usr/bin/env python3
+"""Tire des shorts verticaux d'une vidéo existante."""
+import argparse
+import json
+import re
+import shutil
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+import ecoute  # noqa: E402
+import montage  # noqa: E402
+from projet import HAUTEUR, IPS, LARGEUR, STYLE_DEFAUT, Erreur  # noqa: E402
+
+PROJETS = Path(__file__).resolve().parent.parent / "projets"
+NOM = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
+AVANT, APRES = 0.12, 0.22  # marge gardée autour de la parole, en secondes
+SILENCE_MIN = 0.6
+TAUX_SON = 48000
+
+
+def verifier_nom(nom):
+    if not isinstance(nom, str) or not NOM.fullmatch(nom):
+        raise Erreur(f"Nom invalide : {nom!r}. En minuscules, avec des tirets : boss-final")
+
+
+def lire(chemin, conseil):
+    if not chemin.exists():
+        raise Erreur(f"{chemin} n'existe pas. {conseil}")
+    try:
+        return json.loads(chemin.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as e:
+        raise Erreur(f"{chemin.name} est mal formé, ligne {e.lineno} : {e.msg}") from e
+
+
+def intervalles(mots, debut, fin, volume, silence, couper=True):
+    """Parties du segment à garder : on enlève les blancs, jamais un moment bruyant sans parole."""
+    if mots:
+        debut, fin = min(debut, mots[0]["debut"]), max(fin, mots[-1]["fin"])
+    if not mots or not couper:
+        return [(debut, fin)]
+
+    def calme(a, b):
+        return max(volume[int(a / ecoute.PAS):int(b / ecoute.PAS) + 1], default=-99) < silence
+
+    gardes, depart = [], debut
+    if mots[0]["debut"] - debut > AVANT and calme(debut, mots[0]["debut"] - AVANT - ecoute.PAS):
+        depart = mots[0]["debut"] - AVANT
+    for mot, suivant in zip(mots, mots[1:]):
+        a, b = mot["fin"] + APRES, suivant["debut"] - AVANT
+        if suivant["debut"] - mot["fin"] > SILENCE_MIN and calme(a, max(a, b - ecoute.PAS)):
+            gardes.append((depart, a))
+            depart = b
+    dernier = mots[-1]["fin"]
+    if fin - dernier > APRES and calme(dernier + APRES, fin):
+        fin = dernier + APRES
+    return [*gardes, (depart, fin)]
+
+
+def corriger(mot, corrections):
+    """Remplace un mot mal entendu en gardant sa ponctuation."""
+    for faux, juste in corrections.items():
+        mot = re.sub(rf"(?<!\w){re.escape(faux)}(?!\w)", lambda _: juste, mot, flags=re.IGNORECASE)
+    return mot
+
+
+def preparer(short, analyse):
+    """Renvoie les plans (en images entières) et le minutage des mots."""
+    silence, _ = ecoute.seuils(analyse["mots"], analyse["volume"])
+    corrections = short.get("corrections", {})
+    plans, scenes, position = [], [], 0
+    for segment in short["segments"]:
+        debut, fin = float(segment["debut"]), min(float(segment["fin"]), analyse["duree"])
+        mots = [m for m in analyse["mots"] if debut <= (m["debut"] + m["fin"]) / 2 <= fin]
+        gardes = intervalles(mots, debut, fin, analyse["volume"], silence, short.get("silences") != "garder")
+        for i, (a, b) in enumerate(gardes):
+            a = max(0.0, a)
+            images = round((b - a) * IPS)
+            if images < 1:
+                continue
+            decalage = position / IPS - a
+            limite = (position + images) / IPS
+            scenes.append({
+                "debut": position / IPS, "fin": limite,
+                "mots": [{"mot": corriger(m["mot"], corrections),
+                          "debut": round(max(position / IPS, m["debut"] + decalage), 3),
+                          "fin": round(min(limite, m["fin"] + decalage), 3)}
+                         for m in mots if a <= (m["debut"] + m["fin"]) / 2 < b],
+            })
+            plans.append({"source": a, "debut": position, "images": images, "zoom": 1 + 0.07 * (i % 2)})
+            position += images
+    return plans, {"duree": position / IPS, "scenes": scenes}
+
+
+def _zone(zone, largeur, hauteur):
+    x, y, l, h = zone
+    return (f"crop=iw*{l}:ih*{h}:iw*{x}:ih*{y},"
+            f"scale={largeur}:{hauteur}:force_original_aspect_ratio=increase,crop={largeur}:{hauteur}")
+
+
+def hauteur_du_haut(cadrage):
+    return round(HAUTEUR * cadrage.get("part_haut", 0.35) / 2) * 2
+
+
+def filtre(cadrage, zoom=1.0):
+    mode = cadrage.get("mode", "recadrer")
+    if mode == "flou":
+        return montage.cadre(LARGEUR, HAUTEUR, True)
+    if mode == "double":
+        haut = hauteur_du_haut(cadrage)
+        return (f"[0:v]split[c][j];[c]{_zone(cadrage['haut'], LARGEUR, haut)}[h];"
+                f"[j]{_zone(cadrage['bas'], LARGEUR, HAUTEUR - haut)}[b];[h][b]vstack,setsar=1")
+    l, h = round(LARGEUR * zoom / 2) * 2, round(HAUTEUR * zoom / 2) * 2
+    return (f"[0:v]scale={l}:{h}:force_original_aspect_ratio=increase,"
+            f"crop={LARGEUR}:{HAUTEUR}:(iw-ow)*{float(cadrage.get('x', 0.5))}:(ih-oh)/2,setsar=1")
+
+
+def verifier(shorts, analyse):
+    if not isinstance(shorts, list) or not shorts:
+        raise Erreur("extraits.json doit contenir une liste « shorts ».")
+    noms = [s.get("nom") for s in shorts]
+    for short in shorts:
+        verifier_nom(short.get("nom"))
+        nom, cadrage = short["nom"], short.get("cadrage", {})
+        if noms.count(nom) > 1:
+            raise Erreur(f"Deux shorts s'appellent {nom}.")
+        if not short.get("segments"):
+            raise Erreur(f"{nom} : aucun segment.")
+        for s in short["segments"]:
+            if not 0 <= float(s["debut"]) < float(s["fin"]) or float(s["debut"]) >= analyse["duree"]:
+                raise Erreur(f"{nom} : segment impossible, {s['debut']} à {s['fin']} s.")
+        if cadrage.get("mode", "recadrer") not in ("recadrer", "flou", "double"):
+            raise Erreur(f"{nom} : cadrage inconnu, {cadrage['mode']}.")
+        if cadrage.get("mode") == "double":
+            for zone in ("haut", "bas"):
+                z = cadrage.get(zone) or []
+                if len(z) != 4 or min(z[2:]) <= 0 or min(z) < 0 or z[0] + z[2] > 1.001 or z[1] + z[3] > 1.001:
+                    raise Erreur(f"{nom} : « {zone} » attend [x, y, largeur, hauteur] entre 0 et 1.")
+            if not 0.1 <= cadrage.get("part_haut", 0.35) <= 0.9:
+                raise Erreur(f"{nom} : « part_haut » doit être entre 0.1 et 0.9.")
+
+
+def monter_un(dossier, short, analyse):
+    import export
+    import numpy as np
+    import soundfile as sf
+
+    source = Path(analyse["source"])
+    if not source.exists():
+        raise Erreur(f"La vidéo d'origine a bougé : {source}")
+    cible = dossier / "shorts" / short["nom"]
+    plans, minutage = preparer(short, analyse)
+    duree = minutage["duree"]
+    print(f"{short['nom']} : {duree:.0f} s, {len(plans)} plans", flush=True)
+    if duree > 60:
+        print("À voir : plus de 60 s. Vise 20 à 45 s.")
+    montage.vider_plans(cible)
+    cadrage = short.get("cadrage", {})
+
+    def rendre(x):
+        numero, plan = x
+        base = f"sortie/plans/plan-{numero:02}"
+        entree = ["-ss", f"{plan['source']:.3f}", "-i", source]
+        video = f"{filtre(cadrage, plan['zoom'])},fps={IPS},tpad=stop_mode=clone:stop_duration=1,format=yuv420p[v]"
+        montage.lancer([*entree, "-filter_complex", video, "-map", "[v]", "-an", "-frames:v", plan["images"],
+                        *montage.ENCODAGE_PLAN, f"{base}.mp4"], cible)
+        montage.lancer([*entree, "-map", "0:a:0", "-vn", "-t", f"{plan['images'] / IPS:.4f}", "-ac", 2,
+                        "-ar", TAUX_SON, f"{base}.wav"], cible)
+        plan["fichier"] = f"{base}.mp4"
+
+    with ThreadPoolExecutor(2) as groupe:
+        list(groupe.map(rendre, enumerate(plans, 1)))
+
+    morceaux, fondu = [], np.linspace(0, 1, 384, dtype="float32")[:, None]
+    for plan in plans:
+        fichier = (cible / plan["fichier"]).with_suffix(".wav")
+        son = sf.read(fichier, dtype="float32", always_2d=True)[0]
+        attendu = plan["images"] * TAUX_SON // IPS
+        son = np.pad(son[:attendu], ((0, max(0, attendu - len(son))), (0, 0)))
+        # Fondu de 8 ms de chaque côté, pour éviter un clic à la coupe.
+        son[:384] *= fondu
+        son[-384:] *= fondu[::-1]
+        morceaux.append(son)
+        fichier.unlink()
+    sf.write(cible / "sortie" / "voix.wav", np.concatenate(morceaux), TAUX_SON)
+
+    style = {**STYLE_DEFAUT, **short.get("style", {})}
+    if cadrage.get("mode") == "double":
+        style.setdefault("marge_accroche", hauteur_du_haut(cadrage) + 40)
+    montage.assembler(cible, {**short, "style": style}, plans, minutage)
+    export.exporter(cible, short, plans)
+    return cible / "sortie" / "short.mp4"
+
+
+def apercu(dossier, analyse, instants):
+    (dossier / "apercus").mkdir(exist_ok=True)
+    for t in instants:
+        nom = f"apercus/{t:.1f}.jpg"
+        montage.lancer(["-ss", t, "-i", analyse["source"], "-frames:v", 1, "-vf", "scale=1280:-2", nom], dossier)
+        print(dossier / nom)
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    s = p.add_subparsers(dest="action", required=True)
+    a = s.add_parser("analyser", help="transcrire une vidéo")
+    a.add_argument("video")
+    a.add_argument("nom", help="nom du projet, par exemple live-31-decembre")
+    a.add_argument("--modele", default="small", help="small par défaut, large-v3-turbo pour plus de précision")
+    a.add_argument("--langue", default="fr")
+    v = s.add_parser("apercu", help="extraire des images de la vidéo")
+    v.add_argument("projet")
+    v.add_argument("instants", type=float, nargs="+", help="en secondes")
+    c = s.add_parser("couper", help="monter les shorts décrits dans extraits.json")
+    c.add_argument("projet")
+    c.add_argument("--seulement", metavar="NOM", help="ne refaire que ce short")
+    args = p.parse_args()
+
+    if args.action == "analyser":
+        verifier_nom(args.nom)
+        video = Path(args.video).expanduser().resolve()
+        if not video.is_file():
+            raise Erreur(f"Vidéo introuvable : {video}")
+        dossier = PROJETS / args.nom
+        if (dossier / "analyse.json").exists() or (dossier / "short.json").exists():
+            raise Erreur(f"Le projet {args.nom} existe déjà. Choisis un autre nom.")
+        dossier.mkdir(parents=True, exist_ok=True)
+        ecoute.analyser(dossier, video, args.modele, args.langue)
+        print(f"À lire : {dossier / 'transcription.txt'}")
+        return
+
+    dossier = Path(args.projet).resolve()
+    analyse = lire(dossier / "analyse.json", "Lance d'abord « analyser ».")
+    if args.action == "apercu":
+        return apercu(dossier, analyse, args.instants)
+    shorts = lire(dossier / "extraits.json", "Décris-y les shorts à monter.").get("shorts")
+    verifier(shorts, analyse)
+    if args.seulement:
+        shorts = [x for x in shorts if x["nom"] == args.seulement]
+        if not shorts:
+            raise Erreur(f"Aucun short nommé {args.seulement}.")
+    for short in shorts:
+        print(f"Vidéo prête : {monter_un(dossier, short, analyse)}")
+
+
+if __name__ == "__main__":
+    for flux in (sys.stdout, sys.stderr):
+        flux.reconfigure(encoding="utf-8")
+    try:
+        main()
+    except Erreur as e:
+        sys.exit(f"Erreur : {e}")
