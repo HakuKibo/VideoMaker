@@ -1,0 +1,4 @@
+kokoro-onnx>=0.7,<0.8
+imageio-ffmpeg>=0.6
+pillow>=11
+soundfile>=0.13

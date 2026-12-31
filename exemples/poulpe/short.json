@@ -1,0 +1,38 @@
+{
+  "titre": "Le poulpe a trois cœurs",
+  "accroche_ecran": "Nager lui coupe un cœur",
+  "scenes": [
+    {
+      "texte": "Cet animal a trois cœurs, et nager en arrête un.",
+      "visuels": [
+        {"carte": {"grand": "3", "titre": "cœurs", "palette": "braise"}},
+        {"carte": {"grand": "-1", "titre": "quand il nage", "palette": "encre"}}
+      ]
+    },
+    {
+      "texte": "C'est le poulpe. Deux cœurs alimentent ses branchies, le troisième fait tourner le sang dans le reste du corps.",
+      "visuels": [
+        {"carte": {"grand": "2", "titre": "cœurs pour les branchies", "palette": "nuit"}},
+        {"carte": {"grand": "1", "titre": "cœur pour le corps", "palette": "braise"}}
+      ]
+    },
+    {
+      "texte": "Et c'est ce troisième cœur qui se met en pause quand il nage. Du coup, il préfère souvent ramper.",
+      "visuels": [
+        {"carte": {"grand": "Pause", "palette": "encre"}},
+        {"carte": {"titre": "Ramper fatigue moins", "palette": "foret"}}
+      ]
+    },
+    {
+      "texte": "Son sang est bleu, parce qu'il transporte l'oxygène avec du cuivre, et pas avec du fer.",
+      "visuels": [
+        {"carte": {"grand": "Bleu", "titre": "comme son sang", "palette": "nuit"}},
+        {"carte": {"grand": "Cu", "titre": "du cuivre, pas du fer", "palette": "braise"}}
+      ]
+    },
+    {
+      "texte": "Alors, tu connais un autre animal avec trois cœurs ?",
+      "visuels": [{"carte": {"grand": "3 ?", "titre": "à toi de jouer", "palette": "foret"}}]
+    }
+  ]
+}
