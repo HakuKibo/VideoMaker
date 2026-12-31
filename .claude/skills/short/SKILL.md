@@ -1,6 +1,6 @@
 ---
 name: short
-description: Crée un short vertical en français, du sujet à la vidéo montée. À utiliser quand on demande un short, un TikTok, un Reel ou une vidéo verticale.
+description: Crée un short vertical en français à partir d'un simple sujet, sans vidéo de départ. Si une vidéo ou une VOD est fournie, utiliser derush à la place.
 ---
 
 # Short, de l'idée à la vidéo

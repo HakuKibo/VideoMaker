@@ -40,6 +40,15 @@ class SousTitres(unittest.TestCase):
         groupes = [[m["mot"] for m in g] for g in soustitres.grouper(mots)]
         self.assertEqual(groupes, [["Salut,"], ["toi", "et", "moi"], ["aussi"]])
 
+    def test_marges_du_style(self):
+        style = {**projet.STYLE_DEFAUT, "marge_mots": 1186}
+        minutage = {"duree": 1, "scenes": [{"debut": 0, "fin": 1, "mots": [mot("Oui", 0, 1)]}]}
+        with tempfile.TemporaryDirectory() as d:
+            soustitres.ecrire_ass({"style": style}, minutage, Path(d) / "s.ass")
+            texte = (Path(d) / "s.ass").read_text(encoding="utf-8")
+        self.assertIn("110,110,1186,1\n", texte)
+        self.assertIn("&H00101010,&H00101010,&H00FFFFFF,&H00FFFFFF", texte)
+
     def test_temps(self):
         self.assertEqual(soustitres._temps(59.999), "0:01:00.00")
         self.assertEqual(soustitres._temps(3661.5, False), "01:01:01,500")
@@ -90,6 +99,24 @@ class Derush(unittest.TestCase):
         dernier = minutage["scenes"][1]["mots"][0]
         self.assertEqual(dernier["mot"], "chien.")
         self.assertAlmostEqual(dernier["debut"], plans[1]["debut"] / 30 + 0.12, places=2)
+
+    def test_texte_relu_garde_les_temps(self):
+        mots = [mot("Coff", 1.0, 1.2), mot("mythique,", 1.2, 1.6), mot("lege.", 2.0, 2.4)]
+        relus = derush.reecrire(mots, "Coffre mythique, coffre légendaire.".split(), 0.5, 3)
+        self.assertEqual([m["mot"] for m in relus], ["Coffre", "mythique,", "coffre", "légendaire."])
+        self.assertEqual([m["debut"] for m in relus][:3], [1.0, 1.2, 2.0])
+        self.assertEqual(derush.reecrire(mots, [], 0, 3), [])
+
+    def test_repartir(self):
+        morceaux = [(" J", 0.0), ("'ai", 0.4), (" vu", 0.6), (" !", 0.9)]
+        mots = ecoute.repartir(["J'ai", "vu\u00a0!"], morceaux, 0.2, 1.0)
+        self.assertEqual(mots, [mot("J'ai", 0.2, 0.6), mot("vu\u00a0!", 0.6, 1.0)])
+
+    def test_ralenti(self):
+        analyse = {"duree": 10, "volume": [-20.0] * 40, "mots": [mot("Non", 1.5, 2.0)]}
+        plans, minutage = derush.preparer({"segments": [{"debut": 1, "fin": 2, "vitesse": 0.5}]}, analyse)
+        self.assertEqual(plans[0]["images"], 60)
+        self.assertEqual(minutage["scenes"][0]["mots"], [mot("Non", 1.0, 2.0)])
 
     def test_zone_refusee(self):
         short = {"nom": "x", "segments": [{"debut": 0, "fin": 1}],

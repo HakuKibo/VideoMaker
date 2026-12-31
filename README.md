@@ -1,6 +1,8 @@
 # VideoMaker
 
-Tu donnes un sujet à Claude, il te rend un short vertical en français, prêt à retoucher.
+Tu donnes une vidéo à Claude, il la dérushe et te rend des shorts verticaux sous-titrés, prêts à retoucher.
+
+Il sait aussi créer un short à partir d'un simple sujet.
 
 ## Installer
 
@@ -19,9 +21,13 @@ Sous Windows, la dernière ligne devient `.venv\Scripts\pip install -r requireme
 
 Ouvre Claude Code dans ce dossier et écris :
 
+> Dérushe C:\Videos\live.mp4 et fais-moi un short
+
+ou, sans vidéo de départ :
+
 > Fais un short sur les trois cœurs du poulpe
 
-Claude s'arrête deux fois pour ton accord : après le script, puis avant le montage.
+Claude te demande ton accord avant de monter.
 
 Pour essayer sans Claude, copie `exemples/poulpe` dans `projets/`, puis :
 
@@ -31,7 +37,7 @@ Pour essayer sans Claude, copie `exemples/poulpe` dans `projets/`, puis :
 
 ## Ce que tu obtiens
 
-Dans `projets/nom/sortie/` :
+Dans `projets/nom/shorts/nom-du-short/sortie/`, ou `projets/nom/sortie/` sans vidéo de départ :
 
 | Fichier | Usage |
 | --- | --- |
@@ -45,7 +51,8 @@ Dans `projets/nom/sortie/` :
 
 | Skill | Rôle |
 | --- | --- |
-| `short` | dirige tout, avec deux validations |
+| `derush` | trouve les moments forts d'une vidéo et monte les shorts |
+| `short` | crée un short depuis un sujet, avec deux validations |
 | `short-ecriture` | sujet, faits, accroche et script |
 | `short-montage` | visuels, voix, sous-titres et montage |
 | `short-publication` | titres, descriptions et hashtags |
@@ -54,6 +61,7 @@ Dans `projets/nom/sortie/` :
 
 La voix et le montage tournent sur ton ordinateur, sans clé ni abonnement.
 
+- Transcription : faster-whisper et les modèles Whisper, licence MIT.
 - Voix : Kokoro-82M, licence Apache 2.0. La voix française vient de la base SIWIS, CC BY 4.0, donc à créditer.
 - Images : Openverse, limité aux licences CC0, domaine public et CC BY. Ces licences sont déclarées par les sites d'origine : vérifie la page de l'image avant un usage commercial.
 - Police : Montserrat, licence SIL OFL 1.1.

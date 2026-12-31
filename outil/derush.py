@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Tire des shorts verticaux d'une vidéo existante."""
 import argparse
+import difflib
 import json
 import re
 import shutil
@@ -11,7 +12,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 import ecoute  # noqa: E402
 import montage  # noqa: E402
+import soustitres  # noqa: E402
 from projet import HAUTEUR, IPS, LARGEUR, STYLE_DEFAUT, Erreur  # noqa: E402
+from voix import mots_ecrits  # noqa: E402
 
 PROJETS = Path(__file__).resolve().parent.parent / "projets"
 NOM = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
@@ -65,7 +68,36 @@ def corriger(mot, corrections):
     return mot
 
 
-def preparer(short, analyse):
+def reecrire(mots, voulus, debut, fin):
+    """Remplace la transcription par les mots relus, en gardant les temps des mots reconnus."""
+    temps = [None] * len(voulus)
+    accord = difflib.SequenceMatcher(None, [soustitres.nu(m["mot"]) for m in mots],
+                                     [soustitres.nu(v) for v in voulus], autojunk=False)
+    for genre, a, b, c, d in accord.get_opcodes():
+        if genre == "equal" or (genre == "replace" and b - a == d - c):
+            for k in range(b - a):
+                temps[c + k] = (mots[a + k]["debut"], mots[a + k]["fin"])
+        elif genre == "replace":
+            x, pas = mots[a]["debut"], (mots[b - 1]["fin"] - mots[a]["debut"]) / (d - c)
+            for k in range(d - c):
+                temps[c + k] = (x + pas * k, x + pas * (k + 1))
+    i = 0
+    while i < len(voulus):
+        if temps[i] is None:  # mots que Whisper n'a pas entendus : répartis dans le trou
+            j = i
+            while j < len(voulus) and temps[j] is None:
+                j += 1
+            a = temps[i - 1][1] if i else debut
+            b = temps[j][0] if j < len(voulus) else fin
+            pas = max(0.0, b - a) / (j - i)
+            for k in range(i, j):
+                temps[k] = (a + pas * (k - i), a + pas * (k - i + 1))
+            i = j
+        i += 1
+    return [{"mot": m, "debut": t[0], "fin": t[1]} for m, t in zip(voulus, temps)]
+
+
+def preparer(short, analyse, caleur=None):
     """Renvoie les plans (en images entières) et le minutage des mots."""
     silence, _ = ecoute.seuils(analyse["mots"], analyse["volume"])
     corrections = short.get("corrections", {})
@@ -73,22 +105,33 @@ def preparer(short, analyse):
     for segment in short["segments"]:
         debut, fin = float(segment["debut"]), min(float(segment["fin"]), analyse["duree"])
         mots = [m for m in analyse["mots"] if debut <= (m["debut"] + m["fin"]) / 2 <= fin]
-        gardes = intervalles(mots, debut, fin, analyse["volume"], silence, short.get("silences") != "garder")
+        if "texte" in segment:
+            voulus = mots_ecrits(segment["texte"])
+            cales = caleur.caler(voulus, debut, fin, analyse["langue"]) if caleur and voulus else None
+            mots = cales or reecrire(mots, voulus, debut, fin)
+        vitesse = float(segment.get("vitesse", 1))
+        # Image prise ailleurs, vitesse changée ou segment sans texte : on garde le passage tel quel.
+        entier = "image" in segment or vitesse != 1 or not mots
+        couper = not entier and segment.get("silences", short.get("silences")) != "garder"
+        gardes = [(debut, fin)] if entier else intervalles(mots, debut, fin, analyse["volume"], silence, couper)
         for i, (a, b) in enumerate(gardes):
             a = max(0.0, a)
-            images = round((b - a) * IPS)
+            images = round((b - a) / vitesse * IPS)
             if images < 1:
                 continue
-            decalage = position / IPS - a
-            limite = (position + images) / IPS
+            depart, limite = position / IPS, (position + images) / IPS
             scenes.append({
-                "debut": position / IPS, "fin": limite,
+                "debut": depart, "fin": limite,
                 "mots": [{"mot": corriger(m["mot"], corrections),
-                          "debut": round(max(position / IPS, m["debut"] + decalage), 3),
-                          "fin": round(min(limite, m["fin"] + decalage), 3)}
+                          "debut": round(max(depart, depart + (m["debut"] - a) / vitesse), 3),
+                          "fin": round(min(limite, depart + (m["fin"] - a) / vitesse), 3)}
                          for m in mots if a <= (m["debut"] + m["fin"]) / 2 < b],
             })
-            plans.append({"source": a, "debut": position, "images": images, "zoom": 1 + 0.07 * (i % 2)})
+            plans.append({
+                "son": a, "source": float(segment["image"]) if "image" in segment else a, "vitesse": vitesse,
+                "debut": position, "images": images, "zoom": float(segment.get("zoom", 1)) * (1 + 0.07 * (i % 2)),
+                "cadrage": segment.get("cadrage") or short.get("cadrage", {}),
+            })
             position += images
     return plans, {"duree": position / IPS, "scenes": scenes}
 
@@ -103,17 +146,25 @@ def hauteur_du_haut(cadrage):
     return round(HAUTEUR * cadrage.get("part_haut", 0.35) / 2) * 2
 
 
-def filtre(cadrage, zoom=1.0):
+def _pousser(largeur, hauteur, images, zoom):
+    """Zoom lent et continu. L'image est doublée avant, sinon le mouvement tremble."""
+    z = f"{zoom:.3f}+0.06*min(1\\,on/{images})"
+    return (f"fps={IPS},scale={largeur * 2}:{hauteur * 2},"
+            f"zoompan=z='{z}':x='(iw-iw/zoom)/2':y='(ih-ih/zoom)/2':d=1:s={largeur}x{hauteur}:fps={IPS}")
+
+
+def filtre(cadrage, zoom=1.0, images=1, vitesse=1.0):
+    entree = f"[0:v]setpts=(PTS-STARTPTS)/{vitesse}"
     mode = cadrage.get("mode", "recadrer")
     if mode == "flou":
-        return montage.cadre(LARGEUR, HAUTEUR, True)
+        return f"{entree}[t];" + montage.cadre(LARGEUR, HAUTEUR, True).replace("[0:v]", "[t]")
     if mode == "double":
         haut = hauteur_du_haut(cadrage)
-        return (f"[0:v]split[c][j];[c]{_zone(cadrage['haut'], LARGEUR, haut)}[h];"
-                f"[j]{_zone(cadrage['bas'], LARGEUR, HAUTEUR - haut)}[b];[h][b]vstack,setsar=1")
-    l, h = round(LARGEUR * zoom / 2) * 2, round(HAUTEUR * zoom / 2) * 2
-    return (f"[0:v]scale={l}:{h}:force_original_aspect_ratio=increase,"
-            f"crop={LARGEUR}:{HAUTEUR}:(iw-ow)*{float(cadrage.get('x', 0.5))}:(ih-oh)/2,setsar=1")
+        return (f"{entree},split[c][j];[c]{_zone(cadrage['haut'], LARGEUR, haut)}[h];"
+                f"[j]{_zone(cadrage['bas'], LARGEUR, HAUTEUR - haut)},{_pousser(LARGEUR, HAUTEUR - haut, images, zoom)}[b];[h][b]vstack,setsar=1")
+    return (f"{entree},scale={LARGEUR}:{HAUTEUR}:force_original_aspect_ratio=increase,"
+            f"crop={LARGEUR}:{HAUTEUR}:(iw-ow)*{float(cadrage.get('x', 0.5))}:(ih-oh)/2,"
+            f"{_pousser(LARGEUR, HAUTEUR, images, zoom)},setsar=1")
 
 
 def verifier(shorts, analyse):
@@ -128,6 +179,8 @@ def verifier(shorts, analyse):
         if not short.get("segments"):
             raise Erreur(f"{nom} : aucun segment.")
         for s in short["segments"]:
+            if not 0.5 <= float(s.get("vitesse", 1)) <= 2:
+                raise Erreur(f"{nom} : « vitesse » doit être entre 0.5 et 2.")
             if not 0 <= float(s["debut"]) < float(s["fin"]) or float(s["debut"]) >= analyse["duree"]:
                 raise Erreur(f"{nom} : segment impossible, {s['debut']} à {s['fin']} s.")
         if cadrage.get("mode", "recadrer") not in ("recadrer", "flou", "double"):
@@ -141,7 +194,7 @@ def verifier(shorts, analyse):
                 raise Erreur(f"{nom} : « part_haut » doit être entre 0.1 et 0.9.")
 
 
-def monter_un(dossier, short, analyse):
+def monter_un(dossier, short, analyse, caleur=None):
     import export
     import numpy as np
     import soundfile as sf
@@ -150,7 +203,7 @@ def monter_un(dossier, short, analyse):
     if not source.exists():
         raise Erreur(f"La vidéo d'origine a bougé : {source}")
     cible = dossier / "shorts" / short["nom"]
-    plans, minutage = preparer(short, analyse)
+    plans, minutage = preparer(short, analyse, caleur)
     duree = minutage["duree"]
     print(f"{short['nom']} : {duree:.0f} s, {len(plans)} plans", flush=True)
     if duree > 60:
@@ -161,11 +214,11 @@ def monter_un(dossier, short, analyse):
     def rendre(x):
         numero, plan = x
         base = f"sortie/plans/plan-{numero:02}"
-        entree = ["-ss", f"{plan['source']:.3f}", "-i", source]
-        video = f"{filtre(cadrage, plan['zoom'])},fps={IPS},tpad=stop_mode=clone:stop_duration=1,format=yuv420p[v]"
-        montage.lancer([*entree, "-filter_complex", video, "-map", "[v]", "-an", "-frames:v", plan["images"],
+        montre, ecoute_ = (["-ss", f"{plan[c]:.3f}", "-i", source] for c in ("source", "son"))
+        video = f"{filtre(plan['cadrage'], plan['zoom'], plan['images'], plan['vitesse'])},fps={IPS},tpad=stop_mode=clone:stop_duration=1,format=yuv420p[v]"
+        montage.lancer([*montre, "-filter_complex", video, "-map", "[v]", "-an", "-frames:v", plan["images"],
                         *montage.ENCODAGE_PLAN, f"{base}.mp4"], cible)
-        montage.lancer([*entree, "-map", "0:a:0", "-vn", "-t", f"{plan['images'] / IPS:.4f}", "-ac", 2,
+        montage.lancer([*ecoute_, "-map", "0:a:0", "-vn", "-af", f"atempo={plan['vitesse']}", "-t", f"{plan['images'] / IPS:.4f}", "-ac", 2,
                         "-ar", TAUX_SON, f"{base}.wav"], cible)
         plan["fichier"] = f"{base}.mp4"
 
@@ -187,7 +240,10 @@ def monter_un(dossier, short, analyse):
 
     style = {**STYLE_DEFAUT, **short.get("style", {})}
     if cadrage.get("mode") == "double":
-        style.setdefault("marge_accroche", hauteur_du_haut(cadrage) + 40)
+        # Mots à cheval sur la jonction : ni le visage ni l'action ne sont cachés.
+        haut = hauteur_du_haut(cadrage)
+        style.setdefault("marge_mots", round(HAUTEUR - haut - style["taille"] * 0.55))
+        style.setdefault("marge_accroche", round(haut + style["taille"] * 0.8))
     montage.assembler(cible, {**short, "style": style}, plans, minutage)
     export.exporter(cible, short, plans)
     return cible / "sortie" / "short.mp4"
@@ -208,7 +264,7 @@ def main():
     a.add_argument("video")
     a.add_argument("nom", help="nom du projet, par exemple live-31-decembre")
     a.add_argument("--modele", default="small", help="small par défaut, large-v3-turbo pour plus de précision")
-    a.add_argument("--langue", default="fr")
+    a.add_argument("--langue", default="auto", help="fr, en… détectée toute seule par défaut")
     v = s.add_parser("apercu", help="extraire des images de la vidéo")
     v.add_argument("projet")
     v.add_argument("instants", type=float, nargs="+", help="en secondes")
@@ -240,8 +296,12 @@ def main():
         shorts = [x for x in shorts if x["nom"] == args.seulement]
         if not shorts:
             raise Erreur(f"Aucun short nommé {args.seulement}.")
+    caleur = None
+    if any(s.get("texte") for x in shorts for s in x["segments"]) and Path(analyse["source"]).exists():
+        print("Calage des textes relus sur la voix…", flush=True)
+        caleur = ecoute.Caleur(analyse["source"])
     for short in shorts:
-        print(f"Vidéo prête : {monter_un(dossier, short, analyse)}")
+        print(f"Vidéo prête : {monter_un(dossier, short, analyse, caleur)}")
 
 
 if __name__ == "__main__":

@@ -1,7 +1,11 @@
 """Sous-titres animés (ASS) pour la vidéo et simples (SRT) pour le montage."""
+import unicodedata
+
 from projet import HAUTEUR, LARGEUR
 
-FIN_DE_PHRASE = (".", "!", "?", "…", ":", ";", ",")
+FIN_DE_PHRASE = (".", "!", "?", "…")
+PAUSE = (",", ";", ":")
+LECTURE_MIN = 0.5  # un groupe coupé à une virgule reste au moins ce temps à l'écran
 
 
 def grouper(mots, maximum=3, caracteres=18):
@@ -13,7 +17,8 @@ def grouper(mots, maximum=3, caracteres=18):
             groupes.append(courant)
             courant = []
         courant.append(mot)
-        if mot["mot"].rstrip("»\u00a0 ").endswith(FIN_DE_PHRASE):
+        fin, duree = mot["mot"].rstrip("»\u00a0 "), mot["fin"] - courant[0]["debut"]
+        if fin.endswith(FIN_DE_PHRASE) or (fin.endswith(PAUSE) and duree >= LECTURE_MIN):
             groupes.append(courant)
             courant = []
     if courant:
@@ -35,6 +40,12 @@ def _temps(secondes, centiemes=True):
 def _couleur(hexa):
     r, v, b = hexa.lstrip("#")[0:2], hexa.lstrip("#")[2:4], hexa.lstrip("#")[4:6]
     return f"&H{b}{v}{r}&".upper()
+
+
+def nu(texte):
+    """Mot sans accent ni ponctuation, pour comparer."""
+    texte = unicodedata.normalize("NFD", texte.lower())
+    return "".join(c for c in texte if c.isalnum())
 
 
 def _propre(texte):
@@ -60,17 +71,19 @@ def ecrire_srt(minutage, chemin, maximum=3):
 def ecrire_ass(short, minutage, chemin):
     style = short["style"]
     accent, taille = _couleur(style["accent"]), style["taille"]
+    encre, fond = (_couleur(c)[:2] + "00" + _couleur(c)[2:-1] for c in style["accroche"])
+    forts = {nu(m) for m in short.get("mots_forts", [])}
     lignes = [
         "[Script Info]", "ScriptType: v4.00+", f"PlayResX: {LARGEUR}", f"PlayResY: {HAUTEUR}",
         "WrapStyle: 0", "ScaledBorderAndShadow: yes", "", "[V4+ Styles]",
         "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, "
         "Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, "
         "Alignment, MarginL, MarginR, MarginV, Encoding",
-        # Marge basse de 620 : au-dessus de la description et des boutons des applis.
+        # Marge basse de 620 par défaut : au-dessus de la description et des boutons des applis.
         f"Style: Mots,Montserrat ExtraBold,{taille},&H00FFFFFF,&H00FFFFFF,&H00101010,&H80000000,"
-        "0,0,0,0,100,100,0,0,1,8,3,2,110,110,620,1",
-        f"Style: Accroche,Montserrat ExtraBold,{round(taille * 0.65)},&H00101010,&H00101010,&H00FFFFFF,&H00FFFFFF,"
-        "0,0,0,0,100,100,0,0,3,22,0,8,110,110,{style.get('marge_accroche', 300)},1",
+        f"0,0,0,0,100,100,0,0,1,{round(taille / 14)},3,2,110,110,{style.get('marge_mots', 620)},1",
+        f"Style: Accroche,Montserrat ExtraBold,{round(taille * 0.65)},{encre},{encre},{fond},{fond},"
+        f"0,0,0,0,100,100,0,0,3,22,0,8,110,110,{style.get('marge_accroche', 300)},1",
         "", "[Events]",
         "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
     ]
@@ -80,7 +93,7 @@ def ecrire_ass(short, minutage, chemin):
 
     accroche = short.get("accroche_ecran")
     if accroche:
-        fin = min(3.0, minutage["scenes"][0]["fin"])
+        fin = min(3.0, minutage["duree"])
         evenement(0, fin, "Accroche", _propre(accroche))
 
     groupes = tous_les_groupes(minutage, style["mots_par_ligne"])
@@ -91,6 +104,7 @@ def ecrire_ass(short, minutage, chemin):
             if jusque <= mot["debut"]:
                 continue
             effet = "{\\fscx88\\fscy88\\t(0,90,\\fscx100\\fscy100)}" if i == 0 else ""
-            rendu = " ".join(f"{{\\c{accent}}}{t}{{\\c&HFFFFFF&}}" if j == i else t for j, t in enumerate(textes))
+            teinte = _couleur(style["fort"]) if nu(mot["mot"]) in forts else accent
+            rendu = " ".join(f"{{\\c{teinte}}}{t}{{\\c&HFFFFFF&}}" if j == i else t for j, t in enumerate(textes))
             evenement(mot["debut"], jusque, "Mots", effet + rendu)
     chemin.write_text("\n".join(lignes) + "\n", encoding="utf-8")

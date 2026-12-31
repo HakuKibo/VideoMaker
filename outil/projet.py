@@ -8,7 +8,10 @@ VIDEOS = {".mp4", ".mov", ".webm", ".mkv", ".m4v"}
 IMAGES = {".jpg", ".jpeg", ".png", ".webp"}
 
 VOIX_DEFAUT = {"nom": "ff_siwis", "vitesse": 1.1}
-STYLE_DEFAUT = {"accent": "#FFD60A", "taille": 124, "mots_par_ligne": 3, "majuscules": True}
+STYLE_DEFAUT = {
+    "accent": "#FFD60A", "fort": "#FF2D3D", "accroche": ["#101010", "#FFFFFF"],
+    "taille": 124, "mots_par_ligne": 3, "majuscules": True,
+}
 
 
 class Erreur(Exception):

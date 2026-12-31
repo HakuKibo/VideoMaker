@@ -1,0 +1,92 @@
+---
+name: derush
+description: Dérushe une vidéo existante (live, VOD, rush, interview) et en monte des shorts verticaux sous-titrés. À utiliser dès qu'on donne une vidéo ou un lien de VOD pour en tirer des shorts ou des clips.
+---
+
+# Dérusher une vidéo et monter les shorts
+
+`python` désigne le Python de `.venv`. S'il n'existe pas, suis la partie « Préparer » de la skill `short`.
+Les commandes se lancent depuis la racine du dépôt.
+
+## 1. Récupérer la vidéo
+
+- Fichier local : utilise son chemin, sans le copier.
+- Lien de VOD : la personne doit en avoir les droits. Installe `yt-dlp` dans `.venv`.
+- VOD de plus d'une heure : ne télécharge pas tout. Prends d'abord le son seul (`-f Audio_Only` sur Twitch), repère les scènes, puis télécharge seulement leur partie : `yt-dlp -f FORMAT --download-sections "*5:01:00-5:06:00" -o scene.mp4 LIEN`.
+
+## 2. Analyser
+
+`python outil/derush.py analyser chemin/scene.mp4 nom-du-projet`
+
+Ajoute `--modele large-v3-turbo` pour une scène courte : c'est plus lent et nettement plus juste. Donne `--langue fr` si tu connais la langue. Ne force jamais une langue qui n'est pas parlée : le texte serait traduit.
+
+Lis ensuite `projets/nom/transcription.txt`. Chaque ligne donne les secondes, le texte, et `[SON FORT]` quand ça s'emballe.
+
+## 3. Choisir les moments
+
+Regarde les images, pas seulement le texte : une bonne scène peut être muette, et un son fort peut être une alerte de stream.
+`python outil/derush.py apercu projets/nom 120 122 124`
+
+Garde un moment s'il a un enjeu, un basculement et une réaction. Il doit se comprendre sans le reste du live.
+Propose trois à cinq moments dans un tableau : début, ce qui se passe, accroche, durée. Laisse la personne choisir.
+
+## 4. Écrire le montage
+
+Dans `projets/nom/extraits.json` :
+
+```json
+{"shorts": [{
+  "nom": "riche-55-secondes",
+  "titre": "Riche pendant 55 secondes",
+  "accroche_ecran": "Riche pendant 55 secondes",
+  "style": {"accent": "#B44CFF", "fort": "#FF2D3D", "accroche": ["#FFFFFF", "#101010"], "taille": 112},
+  "mots_forts": ["perdu", "guerre"],
+  "cadrage": {"mode": "double", "part_haut": 0.35, "haut": [0.0, 0.33, 0.24, 0.24], "bas": [0.28, 0, 0.44, 0.9]},
+  "segments": [
+    {"debut": 216.4, "fin": 218.5, "image": 129.6, "texte": "Putain, on a perdu !"},
+    {"debut": 127.9, "fin": 131.3, "texte": ""},
+    {"debut": 131.3, "fin": 132.5, "texte": "", "vitesse": 0.5, "zoom": 1.1}
+  ]
+}]}
+```
+
+Construction :
+
+1. Ouvre avec la phrase ou l'image la plus forte, 2 à 3 secondes.
+2. Reviens au début : le contexte en une phrase.
+3. Fais monter. Un plan dure 1 à 3 secondes, 5 au plus pendant une action.
+4. Le basculement, avec un ralenti d'une seconde au maximum.
+5. Finis sur la réaction, puis une phrase qui ramène à l'ouverture.
+
+Vise 20 à 45 secondes. Ne coupe jamais une phrase au milieu, et ne garde pas un début de phrase suivi de vide.
+
+Options d'un segment :
+
+- `texte` : le texte relu, affiché en sous-titre et recalé sur la voix. Relis toujours : la transcription se trompe sur le jargon. `""` n'affiche rien, utile pour une alerte ou une musique.
+- `image` : la seconde d'où vient l'image, quand la voix vient d'ailleurs. Ne change pas le sens de ce qui s'est passé.
+- `vitesse` : de 0.5 à 2. N'écris jamais « ralenti » ou « accéléré » à l'écran.
+- `zoom` : 1.1 suffit pour appuyer un moment.
+- `silences` : `"garder"` empêche la coupe automatique des blancs. Un moment bruyant sans parole est toujours gardé.
+- `cadrage` : remplace celui du short pour ce plan, par exemple un visage plus serré.
+
+Cadrages :
+
+- `{"mode": "double", ...}` : caméra en haut, jeu en bas. Les zones sont `[x, y, largeur, hauteur]`, entre 0 et 1, à mesurer sur un aperçu. Évite les barres de vie et le chat.
+- `{"mode": "recadrer", "x": 0.5}` : une seule zone verticale. `x` va de 0, à gauche, à 1, à droite.
+- `{"mode": "flou"}` : l'image entière sur un fond flou.
+
+`corrections`, au niveau du short, remplace un mot mal entendu partout : `{"lége": "légendaire"}`.
+
+## 5. Monter et contrôler
+
+`python outil/derush.py couper projets/nom`
+
+Ajoute `--seulement nom-du-short` pour n'en refaire qu'un. Le résultat est dans `projets/nom/shorts/nom-du-short/sortie/`.
+
+Regarde une image toutes les 1,5 seconde. Vérifie les visages, l'action, les sous-titres et les alertes gênantes.
+Montre le short à la personne, puis passe à `short-publication`.
+
+## Règles
+
+- Ne mets jamais la vidéo, ses extraits ou sa transcription dans git. `projets/` est ignoré.
+- Une autre personne reconnaissable, à l'image ou à la voix, doit avoir donné son accord.

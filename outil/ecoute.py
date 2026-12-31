@@ -9,6 +9,7 @@ from montage import ffmpeg
 from projet import Erreur
 
 TAUX = 16000
+EXEMPLE = {"fr": "Oui ! Alors, on y va, les gars. Tu les vois ? Non, attends…"}
 PAS = 0.25  # secondes par mesure de volume
 
 
@@ -52,14 +53,65 @@ def transcrire(son, modele="small", langue="fr"):
     from faster_whisper import WhisperModel
     print(f"Chargement du modèle {modele} (téléchargé la première fois)…", flush=True)
     moteur = WhisperModel(modele, device="cpu", compute_type="int8")
-    segments, infos = moteur.transcribe(son, language=langue, word_timestamps=True, vad_filter=True)
+    segments, infos = moteur.transcribe(son, language=None if langue == "auto" else langue, word_timestamps=True, vad_filter=True,
+                                          # Donne l'exemple d'un texte ponctué, sinon Whisper oublie les points.
+                                          initial_prompt=EXEMPLE.get(langue), condition_on_previous_text=False)
+    print(f"Langue : {infos.language}", flush=True)
     bouts, annonce = [], 0
     for segment in segments:
         bouts += [(m.word, float(m.start), float(m.end)) for m in segment.words or []]
         if (part := int(segment.end / infos.duration * 10)) > annonce:
             annonce = part
             print(f"Transcription : {part * 10} %", flush=True)
-    return recoller(bouts)
+    return recoller(bouts), infos.language
+
+
+def debut_de_parole(son):
+    """Temps du premier son net : Whisper fait toujours partir le premier mot de zéro."""
+    import numpy as np
+    pas = TAUX // 50
+    blocs = son[:len(son) // pas * pas].reshape(-1, pas)
+    if not len(blocs):
+        return 0.0
+    niveau = 20 * np.log10(np.sqrt((blocs ** 2).mean(axis=1)) + 1e-5)
+    return float(np.argmax(niveau > np.percentile(niveau, 80) - 10)) * pas / TAUX
+
+
+def repartir(mots, morceaux, depart, fin):
+    """Rassemble les morceaux alignés [(texte, début)] en mots entiers."""
+    lettres = [t for texte, t in morceaux for c in texte if not c.isspace()]
+    debuts, position = [], 0
+    for mot in mots:
+        debuts.append(max(depart, lettres[min(position, len(lettres) - 1)]))
+        position += sum(not c.isspace() for c in mot)
+    return [{"mot": m, "debut": a, "fin": max(a, b)} for m, a, b in zip(mots, debuts, [*debuts[1:], fin])]
+
+
+class Caleur:
+    """Aligne un texte relu sur le son : bien plus précis que les temps de la transcription."""
+
+    def __init__(self, video, modele="small"):
+        os.environ.setdefault("HF_HUB_DISABLE_XET", "1")
+        from faster_whisper import WhisperModel
+        from faster_whisper.tokenizer import Tokenizer
+        self.son = extraire_son(video)
+        self.moteur = WhisperModel(modele, device="cpu", compute_type="int8")
+        self.jetons = lambda langue: Tokenizer(
+            self.moteur.hf_tokenizer, self.moteur.model.is_multilingual, task="transcribe", language=langue)
+
+    def caler(self, mots, debut, fin, langue):
+        from faster_whisper.audio import pad_or_trim
+        son = self.son[int(debut * TAUX):int(fin * TAUX)]
+        traits = self.moteur.feature_extractor(son)
+        encode = self.moteur.encode(pad_or_trim(traits, self.moteur.feature_extractor.nb_max_frames))
+        jetons = self.jetons(langue)
+        morceaux = self.moteur.find_alignment(
+            jetons, [jetons.encode(" " + " ".join(mots))], encode, traits.shape[-1])[0]
+        morceaux = [(m["word"], float(m["start"])) for m in morceaux if m["word"].strip()]
+        if not morceaux:
+            return None
+        cales = repartir(mots, morceaux, debut_de_parole(son), fin - debut)
+        return [{**m, "debut": m["debut"] + debut, "fin": m["fin"] + debut} for m in cales]
 
 
 def seuils(mots, volume):
@@ -109,8 +161,8 @@ def ecrire_lisible(mots, volume, chemin):
 def analyser(dossier, video, modele, langue):
     son = extraire_son(video)
     volume = mesurer_volume(son)
-    mots = transcrire(son, modele, langue)
-    contenu = {"source": str(video), "duree": round(len(son) / TAUX, 2), "mots": mots, "volume": volume}
+    mots, langue = transcrire(son, modele, langue)
+    contenu = {"source": str(video), "langue": langue, "duree": round(len(son) / TAUX, 2), "mots": mots, "volume": volume}
     (dossier / "analyse.json").write_text(json.dumps(contenu, ensure_ascii=False), encoding="utf-8")
     ecrire_lisible(mots, volume, dossier / "transcription.txt")
     return contenu
