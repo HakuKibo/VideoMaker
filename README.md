@@ -59,6 +59,14 @@ La voix et le montage tournent sur ton ordinateur, sans clé ni abonnement.
 - Police : Montserrat, licence SIL OFL 1.1.
 - kokoro-onnx dépend d'espeak-ng et de phonemizer, sous GPL 3.0. Ils sont installés par pip, pas inclus ici.
 
+## Images
+
+Sans compte, Openverse accepte 10 recherches par jour. Pour en faire plus, crée une clé gratuite sur [pexels.com/api](https://www.pexels.com/api/) et mets-la dans la variable d'environnement `PEXELS_API_KEY`. Ne la mets jamais dans le dépôt.
+
+## Licence
+
+MIT avec Commons Clause : tu peux utiliser l'outil et vendre tes vidéos, mais pas revendre l'outil. Le texte complet est dans [LICENSE](LICENSE).
+
 ## Tests
 
 ```

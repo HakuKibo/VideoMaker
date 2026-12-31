@@ -2,6 +2,7 @@
 import json
 import os
 import re
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -50,6 +51,14 @@ def chercher(dossier, recherche, nombre=4):
     connus, trouves = credits(dossier), []
     try:
         candidats = list(pexels(recherche, nombre, cle) if cle else openverse(recherche, nombre))
+    except urllib.error.HTTPError as e:
+        if e.code == 429 and not cle:
+            raise Erreur("Openverse limite les recherches sans compte à 10 par jour. "
+                         "Réessaie demain, ou crée une clé gratuite sur pexels.com/api "
+                         "et mets-la dans la variable PEXELS_API_KEY.") from e
+        if e.code == 401 and cle:
+            raise Erreur("Pexels refuse la clé PEXELS_API_KEY. Vérifie-la sur pexels.com/api.") from e
+        raise Erreur(f"Recherche d'images impossible : {e}") from e
     except OSError as e:
         raise Erreur(f"Recherche d'images impossible : {e}") from e
     for image in candidats:

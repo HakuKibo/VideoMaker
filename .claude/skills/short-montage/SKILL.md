@@ -13,7 +13,7 @@ Prévois un changement de visuel toutes les 2 à 4 secondes. Dans l'ordre de pr�
 2. Une image libre : `python outil/short.py images projets/nom "red octopus" --nombre 4`. Cherche en anglais. Ouvre chaque image avant de la choisir et écarte celles qui ont un logo, un texte ou un filigrane.
 3. Une carte dessinée, pour un chiffre ou un mot fort.
 
-La recherche passe par Openverse, sans compte. Avec une clé `PEXELS_API_KEY`, elle passe par Pexels.
+La recherche passe par Openverse, sans compte, mais avec 10 recherches par jour : groupe-les. Avec une clé gratuite dans `PEXELS_API_KEY`, elle passe par Pexels, et c'est mieux si on fait plusieurs shorts.
 Les bandes-annonces, captures de jeux et affiches appartiennent à leurs auteurs : ne les télécharge pas de toi-même.
 
 ```json
