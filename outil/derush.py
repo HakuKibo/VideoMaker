@@ -17,6 +17,7 @@ from projet import HAUTEUR, IPS, LARGEUR, STYLE_DEFAUT, Erreur  # noqa: E402
 from voix import mots_ecrits  # noqa: E402
 
 PROJETS = Path(__file__).resolve().parent.parent / "projets"
+REGLAGES = PROJETS.parent / "reglages.json"  # propre à chacun, ignoré par git
 NOM = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 AVANT, APRES = 0.12, 0.22  # marge gardée autour de la parole, en secondes
 SILENCE_MIN = 0.6
@@ -130,6 +131,7 @@ def preparer(short, analyse, caleur=None):
             plans.append({
                 "son": a, "source": float(segment["image"]) if "image" in segment else a, "vitesse": vitesse,
                 "debut": position, "images": images, "zoom": float(segment.get("zoom", 1)) * (1 + 0.07 * (i % 2)),
+                "fixe": bool(segment.get("fixe")),
                 "cadrage": segment.get("cadrage") or short.get("cadrage", {}),
             })
             position += images
@@ -146,14 +148,14 @@ def hauteur_du_haut(cadrage):
     return round(HAUTEUR * cadrage.get("part_haut", 0.35) / 2) * 2
 
 
-def _pousser(largeur, hauteur, images, zoom):
+def _pousser(largeur, hauteur, images, zoom, fixe=False):
     """Zoom lent et continu. L'image est doublée avant, sinon le mouvement tremble."""
-    z = f"{zoom:.3f}+0.06*min(1\\,on/{images})"
+    z = f"{zoom:.3f}" if fixe else f"{zoom:.3f}+0.06*min(1\\,on/{images})"
     return (f"fps={IPS},scale={largeur * 2}:{hauteur * 2},"
             f"zoompan=z='{z}':x='(iw-iw/zoom)/2':y='(ih-ih/zoom)/2':d=1:s={largeur}x{hauteur}:fps={IPS}")
 
 
-def filtre(cadrage, zoom=1.0, images=1, vitesse=1.0):
+def filtre(cadrage, zoom=1.0, images=1, vitesse=1.0, fixe=False):
     entree = f"[0:v]setpts=(PTS-STARTPTS)/{vitesse}"
     mode = cadrage.get("mode", "recadrer")
     if mode == "flou":
@@ -161,10 +163,10 @@ def filtre(cadrage, zoom=1.0, images=1, vitesse=1.0):
     if mode == "double":
         haut = hauteur_du_haut(cadrage)
         return (f"{entree},split[c][j];[c]{_zone(cadrage['haut'], LARGEUR, haut)}[h];"
-                f"[j]{_zone(cadrage['bas'], LARGEUR, HAUTEUR - haut)},{_pousser(LARGEUR, HAUTEUR - haut, images, zoom)}[b];[h][b]vstack,setsar=1")
+                f"[j]{_zone(cadrage['bas'], LARGEUR, HAUTEUR - haut)},{_pousser(LARGEUR, HAUTEUR - haut, images, zoom, fixe)}[b];[h][b]vstack,setsar=1")
     return (f"{entree},scale={LARGEUR}:{HAUTEUR}:force_original_aspect_ratio=increase,"
             f"crop={LARGEUR}:{HAUTEUR}:(iw-ow)*{float(cadrage.get('x', 0.5))}:(ih-oh)/2,"
-            f"{_pousser(LARGEUR, HAUTEUR, images, zoom)},setsar=1")
+            f"{_pousser(LARGEUR, HAUTEUR, images, zoom, fixe)},setsar=1")
 
 
 def verifier(shorts, analyse):
@@ -183,6 +185,8 @@ def verifier(shorts, analyse):
                 raise Erreur(f"{nom} : « vitesse » doit être entre 0.5 et 2.")
             if not 0 <= float(s["debut"]) < float(s["fin"]) or float(s["debut"]) >= analyse["duree"]:
                 raise Erreur(f"{nom} : segment impossible, {s['debut']} à {s['fin']} s.")
+        if short.get("format", "court") not in ("court", "tiktok-remunere"):
+            raise Erreur(f"{nom} : format inconnu, {short['format']}. Choix : court, tiktok-remunere.")
         if cadrage.get("mode", "recadrer") not in ("recadrer", "flou", "double"):
             raise Erreur(f"{nom} : cadrage inconnu, {cadrage['mode']}.")
         if cadrage.get("mode") == "double":
@@ -192,6 +196,13 @@ def verifier(shorts, analyse):
                     raise Erreur(f"{nom} : « {zone} » attend [x, y, largeur, hauteur] entre 0 et 1.")
             if not 0.1 <= cadrage.get("part_haut", 0.35) <= 0.9:
                 raise Erreur(f"{nom} : « part_haut » doit être entre 0.1 et 0.9.")
+
+
+def conseil_duree(format_, duree):
+    """Marge d'une seconde : TikTok rémunère au-delà d'une minute, pas à une minute pile."""
+    if format_ == "tiktok-remunere":
+        return f"{duree:.1f} s, il faut au moins 61 s pour TikTok rémunéré." if duree < 61 else None
+    return f"{duree:.0f} s, vise 20 à 45 s pour un format court." if duree > 60 else None
 
 
 def monter_un(dossier, short, analyse, caleur=None):
@@ -206,8 +217,8 @@ def monter_un(dossier, short, analyse, caleur=None):
     plans, minutage = preparer(short, analyse, caleur)
     duree = minutage["duree"]
     print(f"{short['nom']} : {duree:.0f} s, {len(plans)} plans", flush=True)
-    if duree > 60:
-        print("À voir : plus de 60 s. Vise 20 à 45 s.")
+    if conseil := conseil_duree(short.get("format", "court"), duree):
+        print("À voir :", conseil)
     montage.vider_plans(cible)
     cadrage = short.get("cadrage", {})
 
@@ -215,7 +226,7 @@ def monter_un(dossier, short, analyse, caleur=None):
         numero, plan = x
         base = f"sortie/plans/plan-{numero:02}"
         montre, ecoute_ = (["-ss", f"{plan[c]:.3f}", "-i", source] for c in ("source", "son"))
-        video = f"{filtre(plan['cadrage'], plan['zoom'], plan['images'], plan['vitesse'])},fps={IPS},tpad=stop_mode=clone:stop_duration=1,format=yuv420p[v]"
+        video = f"{filtre(plan['cadrage'], plan['zoom'], plan['images'], plan['vitesse'], plan['fixe'])},fps={IPS},tpad=stop_mode=clone:stop_duration=1,format=yuv420p[v]"
         montage.lancer([*montre, "-filter_complex", video, "-map", "[v]", "-an", "-frames:v", plan["images"],
                         *montage.ENCODAGE_PLAN, f"{base}.mp4"], cible)
         montage.lancer([*ecoute_, "-map", "0:a:0", "-vn", "-af", f"atempo={plan['vitesse']}", "-t", f"{plan['images'] / IPS:.4f}", "-ac", 2,
@@ -290,8 +301,14 @@ def main():
     analyse = lire(dossier / "analyse.json", "Lance d'abord « analyser ».")
     if args.action == "apercu":
         return apercu(dossier, analyse, args.instants)
-    shorts = lire(dossier / "extraits.json", "Décris-y les shorts à monter.").get("shorts")
+    extraits = lire(dossier / "extraits.json", "Décris-y les shorts à monter.")
+    shorts = extraits.get("shorts")
     verifier(shorts, analyse)
+    chaine = extraits.get("chaine") or (lire(REGLAGES, "").get("chaine") if REGLAGES.exists() else None)
+    if chaine:
+        if not chaine.get("nom"):
+            raise Erreur("« chaine » doit avoir un « nom ».")
+        shorts = [{"chaine": chaine, **x} for x in shorts]
     if args.seulement:
         shorts = [x for x in shorts if x["nom"] == args.seulement]
         if not shorts:

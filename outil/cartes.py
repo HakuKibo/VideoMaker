@@ -14,6 +14,29 @@ PALETTES = {
 }
 
 
+def etiquette(chaine, chemin, grande=False):
+    """Étiquette de la chaîne : discrète pendant le short, grande avec un appel à la fin."""
+    echelle = 1.0 if grande else 0.62
+    fond, encre = chaine.get("couleur", "#9146FF"), "#FFFFFF"
+    p_nom = ImageFont.truetype(str(POLICE), round(84 * echelle))
+    p_petit = ImageFont.truetype(str(POLICE), round(40 * echelle))
+    haut = chaine.get("appel", "Rejoins le live") if grande else f"EN LIVE SUR {chaine.get('plateforme', 'Twitch').upper()}"
+    marge, ecart = round(44 * echelle), round(18 * echelle)
+    d = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
+    b_haut, b_nom = d.textbbox((0, 0), haut, font=p_petit), d.textbbox((0, 0), chaine["nom"], font=p_nom)
+    bande = b_haut[3] - b_haut[1] + 2 * ecart
+    largeur = round(max(b_haut[2], b_nom[2]) + 2 * marge)
+    hauteur = round(bande + b_nom[3] - b_nom[1] + 2 * marge * 0.7)
+    image = Image.new("RGBA", (largeur, hauteur), (0, 0, 0, 0))
+    d = ImageDraw.Draw(image)
+    rayon = round(26 * echelle)
+    d.rounded_rectangle((0, 0, largeur - 1, hauteur - 1), rayon, fill="#101010")
+    d.rounded_rectangle((0, 0, largeur - 1, bande), rayon, fill=fond, corners=(True, True, False, False))
+    d.text(((largeur - b_haut[2]) / 2, ecart - b_haut[1]), haut, font=p_petit, fill=encre)
+    d.text(((largeur - b_nom[2]) / 2, bande + marge * 0.7 - b_nom[1]), chaine["nom"], font=p_nom, fill=encre)
+    image.save(chemin)
+
+
 def _ajuster(dessin, texte, taille, largeur):
     """Réduit la taille puis coupe en lignes pour tenir dans la largeur."""
     while True:

@@ -84,7 +84,7 @@ def repartir(mots, morceaux, depart, fin):
     for mot in mots:
         debuts.append(max(depart, lettres[min(position, len(lettres) - 1)]))
         position += sum(not c.isspace() for c in mot)
-    return [{"mot": m, "debut": a, "fin": max(a, b)} for m, a, b in zip(mots, debuts, [*debuts[1:], fin])]
+    return [{"mot": m, "debut": a, "fin": max(a, min(b, a + 1.0))} for m, a, b in zip(mots, debuts, [*debuts[1:], fin])]
 
 
 class Caleur:

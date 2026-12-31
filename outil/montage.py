@@ -142,6 +142,17 @@ def assembler(dossier, short, plans, minutage):
         son = "[1:a]loudnorm=I=-14:TP=-1.5:LRA=11[a]"
     print("Assemblage final…", flush=True)
     total = sum(p["images"] for p in plans)
+    if chaine := short.get("chaine"):
+        n = entrees.count("-i")
+        cartes.etiquette(chaine, sortie / "etiquette.png")
+        cartes.etiquette(chaine, sortie / "etiquette-fin.png", grande=True)
+        for nom in ("etiquette", "etiquette-fin"):
+            entrees += ["-loop", "1", "-framerate", IPS, "-i", f"sortie/{nom}.png"]
+        # La petite reste en haut à gauche, la grande la remplace pour la chute.
+        fin = max(0.0, total / IPS - float(chaine.get("duree_fin", 3)))
+        video = (video.removesuffix("[v]") + f"[s];[{n + 1}:v]format=rgba,fade=in:st={fin:.2f}:d=0.25:alpha=1[grande];"
+                 f"[s][{n}:v]overlay=40:150:enable='lt(t,{fin:.2f})'[p];"
+                 f"[p][grande]overlay=(W-w)/2:1000-h/2:enable='gte(t,{fin:.2f})',format=yuv420p[v]")
     lancer([*entrees, "-filter_complex", f"{video};{son}", "-map", "[v]", "-map", "[a]",
             "-frames:v", total, "-t", f"{total / IPS:.4f}", "-c:v", "libx264", "-preset", "medium", "-crf", "19",
             "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-ar", "48000",

@@ -112,6 +112,11 @@ class Derush(unittest.TestCase):
         mots = ecoute.repartir(["J'ai", "vu\u00a0!"], morceaux, 0.2, 1.0)
         self.assertEqual(mots, [mot("J'ai", 0.2, 0.6), mot("vu\u00a0!", 0.6, 1.0)])
 
+    def test_duree_selon_le_format(self):
+        self.assertIsNone(derush.conseil_duree("court", 32))
+        self.assertIn("61 s", derush.conseil_duree("tiktok-remunere", 60.4))
+        self.assertIsNone(derush.conseil_duree("tiktok-remunere", 65))
+
     def test_ralenti(self):
         analyse = {"duree": 10, "volume": [-20.0] * 40, "mots": [mot("Non", 1.5, 2.0)]}
         plans, minutage = derush.preparer({"segments": [{"debut": 1, "fin": 2, "vitesse": 0.5}]}, analyse)

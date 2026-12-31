@@ -3,3 +3,4 @@ __pycache__/
 projets/
 *.mp4
 *.wav
+reglages.json

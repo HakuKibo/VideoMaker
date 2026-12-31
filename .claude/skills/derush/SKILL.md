@@ -56,9 +56,17 @@ Construction :
 2. Reviens au début : le contexte en une phrase.
 3. Fais monter. Un plan dure 1 à 3 secondes, 5 au plus pendant une action.
 4. Le basculement, avec un ralenti d'une seconde au maximum.
-5. Finis sur la réaction, puis une phrase qui ramène à l'ouverture.
+5. La chute reste entière : laisse la réplique et la réaction aller au bout, en un seul plan. Ne coupe pas pour gagner deux secondes.
+6. Termine sur une à deux secondes de respiration, avec l'étiquette de la chaîne.
 
-Vise 20 à 45 secondes. Ne coupe jamais une phrase au milieu, et ne garde pas un début de phrase suivi de vide.
+Le but est de gagner un nouveau spectateur : il doit comprendre qui il regarde et où le retrouver.
+
+Deux formats, à demander à la personne ou à livrer ensemble :
+
+- `"format": "court"`, par défaut : 20 à 45 secondes.
+- `"format": "tiktok-remunere"` : au moins 61 secondes, car TikTok ne rémunère que les vidéos de plus d'une minute. Ajoute de vraies étapes de l'histoire, jamais du remplissage. Si la scène ne tient pas, dis-le. La règle peut changer : vérifie-la.
+
+Ne coupe jamais une phrase au milieu, et ne garde pas un début de phrase suivi de vide.
 
 Options d'un segment :
 
@@ -66,6 +74,7 @@ Options d'un segment :
 - `image` : la seconde d'où vient l'image, quand la voix vient d'ailleurs. Ne change pas le sens de ce qui s'est passé.
 - `vitesse` : de 0.5 à 2. N'écris jamais « ralenti » ou « accéléré » à l'écran.
 - `zoom` : 1.1 suffit pour appuyer un moment.
+- `fixe` : `true` coupe le zoom lent. Pour prolonger un plan sous une autre voix, mets `fixe` partout et fais suivre les `image` : la coupe devient invisible.
 - `silences` : `"garder"` empêche la coupe automatique des blancs. Un moment bruyant sans parole est toujours gardé.
 - `cadrage` : remplace celui du short pour ce plan, par exemple un visage plus serré.
 
@@ -74,6 +83,14 @@ Cadrages :
 - `{"mode": "double", ...}` : caméra en haut, jeu en bas. Les zones sont `[x, y, largeur, hauteur]`, entre 0 et 1, à mesurer sur un aperçu. Évite les barres de vie et le chat.
 - `{"mode": "recadrer", "x": 0.5}` : une seule zone verticale. `x` va de 0, à gauche, à 1, à droite.
 - `{"mode": "flou"}` : l'image entière sur un fond flou.
+
+Étiquette de la chaîne, affichée tout du long puis en grand à la fin. Dans `reglages.json`, à la racine, ignoré par git :
+
+```json
+{"chaine": {"nom": "ma_chaine", "plateforme": "Twitch", "appel": "Rejoins le live sur Twitch", "couleur": "#9146FF"}}
+```
+
+Demande le nom exact ou lis-le sur la page de la vidéo. Une clé `chaine` dans `extraits.json` le remplace pour un projet.
 
 `corrections`, au niveau du short, remplace un mot mal entendu partout : `{"lége": "légendaire"}`.
 
