@@ -43,7 +43,7 @@ Dans `projets/nom/extraits.json` :
   "style": {"accent": "#B44CFF", "fort": "#FF2D3D", "mate": "#FF2D3D", "taille": 112},
   "cadrage": {"mode": "double", "part_haut": 0.35, "haut": [0.0, 0.33, 0.24, 0.24], "bas": [0.28, 0, 0.44, 0.9]},
   "segments": [
-    {"debut": 216.4, "fin": 218.5, "image": 129.6, "texte": "Putain, on a perdu !"},
+    {"debut": 78.2, "fin": 79.7, "image": 128.3, "texte": "Ça va être la guerre, les gars !"},
     {"debut": 126.6, "fin": 133.9, "texte": "", "zoom": 1.05}
   ]
 }]}
@@ -51,7 +51,7 @@ Dans `projets/nom/extraits.json` :
 
 Construction :
 
-1. Ouvre avec la phrase ou l'image la plus forte, 2 à 3 secondes.
+1. Ouvre sur l'action ou la tension, 1 à 3 secondes, sans jamais dévoiler la fin : ni défaite, ni victoire, ni réaction finale. Le spectateur doit se demander ce qui va arriver.
 2. Reviens au début : le contexte en une phrase.
 3. Fais monter. Un plan dure 1 à 3 secondes, 5 au plus pendant une action.
 4. Le basculement, à vitesse normale et sans coupe.
