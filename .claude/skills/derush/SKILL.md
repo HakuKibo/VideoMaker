@@ -58,7 +58,7 @@ Construction :
 5. La chute reste entière : laisse la réplique et la réaction aller au bout, en un seul plan. Ne coupe pas pour gagner deux secondes.
 6. Termine sur une à deux secondes de respiration, avec l'étiquette de la chaîne.
 
-Si un teaser est demandé, il pose une vraie question sans donner la réponse : « le coffre va-t-il s'ouvrir ? ». Il doit se comprendre seul. Jamais une demi-seconde d'action sans contexte, ni défaite, ni victoire, ni réaction finale.
+Si un teaser est demandé, il pose une vraie question sans donner la réponse : « vont-ils s'en sortir ? ». Il doit se comprendre seul. Jamais une demi-seconde d'action sans contexte, ni défaite, ni victoire, ni réaction finale.
 
 Le but est de gagner un nouveau spectateur : il doit comprendre qui il regarde et où le retrouver.
 
