@@ -51,7 +51,7 @@ Dans `projets/nom/extraits.json` :
 
 Construction :
 
-1. Ouvre sur l'action ou la tension, 1 à 3 secondes, sans jamais dévoiler la fin : ni défaite, ni victoire, ni réaction finale. Le spectateur doit se demander ce qui va arriver.
+1. Ouvre sur l'action ou la tension, 1 à 3 secondes. Un extrait de la suite est permis, sans jamais dévoiler la fin : ni défaite, ni victoire, ni réaction finale. Le spectateur doit se demander ce qui va arriver.
 2. Reviens au début : le contexte en une phrase.
 3. Fais monter. Un plan dure 1 à 3 secondes, 5 au plus pendant une action.
 4. Le basculement, à vitesse normale et sans coupe.
