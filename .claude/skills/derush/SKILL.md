@@ -49,6 +49,15 @@ Dans `projets/nom/extraits.json` :
 }]}
 ```
 
+Avant d'écrire, réponds en une ligne chacun :
+
+- Pourquoi : que veut la personne, et qu'est-ce qu'elle risque ?
+- Comment : par quelles étapes elle en arrive là ?
+- La question que le spectateur se pose jusqu'au bout : « vont-ils s'en sortir ? ».
+
+Relie les plans par « mais » ou « donc », jamais par « et puis ». Un plan qui ne se relie pas saute.
+Exemple : ils ouvrent le coffre, donc ils ont les lingots, mais la police arrive, donc ça tire. La réponse vient à la fin.
+
 Construction :
 
 1. Suis l'ordre de la scène. Aucun extrait de la suite au début, sauf si la personne le demande.

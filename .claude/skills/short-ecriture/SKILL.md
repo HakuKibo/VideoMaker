@@ -20,6 +20,14 @@ Vise 20 à 40 secondes, soit 55 à 105 mots. Une seule idée par short.
 4. Le meilleur en dernier, annoncé tôt sans être dévoilé.
 5. Chute courte. Si possible, elle renvoie à la première phrase pour que la vidéo boucle.
 
+Structure « pourquoi et comment » :
+
+- Pourquoi : ce que veut le personnage, ou ce que le spectateur gagne à savoir.
+- Comment : les étapes, reliées par « mais » ou « donc », jamais par « et puis ».
+- Une seule question ouverte dès le début, sa réponse à la fin. Ne dévoile pas la réponse avant.
+
+Exemple : un chat veut un gâteau, mais le chien dort devant, donc il grimpe sur l'étagère, mais elle craque. Va-t-il s'en sortir ?
+
 Écris trois accroches de types différents, puis choisis :
 
 - le paradoxe : « Cet animal a trois cœurs, et nager en arrête un. »
