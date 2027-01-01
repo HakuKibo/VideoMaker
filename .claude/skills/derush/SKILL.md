@@ -40,13 +40,11 @@ Dans `projets/nom/extraits.json` :
 {"shorts": [{
   "nom": "riche-55-secondes",
   "titre": "Riche pendant 55 secondes",
-  "accroche_ecran": "Riche pendant *55 secondes*",
   "style": {"accent": "#B44CFF", "fort": "#FF2D3D", "mate": "#FF2D3D", "taille": 112},
   "cadrage": {"mode": "double", "part_haut": 0.35, "haut": [0.0, 0.33, 0.24, 0.24], "bas": [0.28, 0, 0.44, 0.9]},
   "segments": [
     {"debut": 216.4, "fin": 218.5, "image": 129.6, "texte": "Putain, on a perdu !"},
-    {"debut": 127.9, "fin": 131.3, "texte": ""},
-    {"debut": 131.3, "fin": 132.5, "texte": "", "vitesse": 0.5, "zoom": 1.1}
+    {"debut": 126.6, "fin": 133.9, "texte": "", "zoom": 1.05}
   ]
 }]}
 ```
@@ -56,7 +54,7 @@ Construction :
 1. Ouvre avec la phrase ou l'image la plus forte, 2 à 3 secondes.
 2. Reviens au début : le contexte en une phrase.
 3. Fais monter. Un plan dure 1 à 3 secondes, 5 au plus pendant une action.
-4. Le basculement, avec un ralenti d'une seconde au maximum.
+4. Le basculement, à vitesse normale et sans coupe.
 5. La chute reste entière : laisse la réplique et la réaction aller au bout, en un seul plan. Ne coupe pas pour gagner deux secondes.
 6. Termine sur une à deux secondes de respiration, avec l'étiquette de la chaîne.
 
@@ -74,9 +72,9 @@ Options d'un segment :
 - `texte` : le texte relu, affiché en sous-titre et recalé sur la voix. Relis toujours : la transcription se trompe sur le jargon. `""` n'affiche rien, utile pour une alerte ou une musique.
 - `qui` : `"mate"` si c'est un coéquipier qui parle. Ses mots prennent la couleur `mate`, ceux du streamer la couleur `accent`. La couleur dit qui parle, jamais quel mot est important. Un segment par voix.
 - `image` : la seconde d'où vient l'image, quand la voix vient d'ailleurs. Ne change pas le sens de ce qui s'est passé.
-- `vitesse` : de 0.5 à 2. N'écris jamais « ralenti » ou « accéléré » à l'écran.
+- `vitesse` : de 0.5 à 2, seulement si la personne le demande. N'écris jamais « ralenti » ou « accéléré » à l'écran.
 - `zoom` : 1.1 suffit pour appuyer un moment.
-- Le titre `accroche_ecran` se pose sur l'image, sans fond. La partie entre `*étoiles*` passe en grand, dans la couleur `fort`.
+- `volume` : correction en dB. L'outil baisse déjà les cris, remonte les mates et adoucit le micro. Une saturation déjà enregistrée s'atténue, elle ne s'efface pas.
 - `fixe` : `true` coupe le zoom lent. Pour prolonger un plan sous une autre voix, mets `fixe` partout et fais suivre les `image` : la coupe devient invisible.
 - `silences` : `"garder"` empêche la coupe automatique des blancs. Un moment bruyant sans parole est toujours gardé.
 - `cadrage` : remplace celui du short pour ce plan, par exemple un visage plus serré.
@@ -96,6 +94,20 @@ Cadrages :
 Demande le nom exact ou lis-le sur la page de la vidéo. Une clé `chaine` dans `extraits.json` le remplace pour un projet.
 
 `corrections`, au niveau du short, remplace un mot mal entendu partout : `{"lége": "légendaire"}`.
+
+Ne pose pas de titre sur la vidéo : il va sur la miniature. `accroche_ecran` existe encore, seulement si la personne le demande.
+
+Une miniature sert à toute la série d'un même stream. Dans `extraits.json`, à côté de `shorts` :
+
+```json
+"miniature": {
+  "titre": "Don Tortuga", "titre_fort": "revient",
+  "visage": {"instant": 143.5, "zone": [0.035, 0.335, 0.145, 0.235]},
+  "jeu": {"instant": 85.3, "zone": [0.25, 0.1, 0.46, 0.8]}
+}
+```
+
+Choisis une vraie réaction et un décor lisible, sans alerte ni chat. Puis : `python outil/derush.py miniature projets/nom`.
 
 ## 5. Monter et contrôler
 

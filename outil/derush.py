@@ -22,6 +22,7 @@ NOM = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 AVANT, APRES = 0.12, 0.22  # marge gardée autour de la parole, en secondes
 SILENCE_MIN = 0.6
 TAUX_SON = 48000
+VOLUME_VOIX = -20.0  # dB, avant le réglage final
 
 
 def verifier_nom(nom):
@@ -132,6 +133,7 @@ def preparer(short, analyse, caleur=None):
             plans.append({
                 "son": a, "source": float(segment["image"]) if "image" in segment else a, "vitesse": vitesse,
                 "debut": position, "images": images, "zoom": float(segment.get("zoom", 1)) * (1 + 0.07 * (i % 2)),
+                "volume": float(segment.get("volume", 0)),
                 "fixe": bool(segment.get("fixe")),
                 "cadrage": segment.get("cadrage") or short.get("cadrage", {}),
             })
@@ -201,6 +203,19 @@ def verifier(shorts, analyse):
                 raise Erreur(f"{nom} : « part_haut » doit être entre 0.1 et 0.9.")
 
 
+def equilibrer(son, plan, parle):
+    """Gain d'un plan : les cris baissent, les coéquipiers trop faibles montent."""
+    import numpy as np
+    pas = TAUX_SON // 20
+    blocs = son[:len(son) // pas * pas].reshape(-1, pas * son.shape[1])
+    if not len(blocs):
+        return 0.0
+    niveau = np.percentile(20 * np.log10(np.sqrt((blocs ** 2).mean(axis=1)) + 1e-5), 85)
+    ecart = VOLUME_VOIX - float(niveau)
+    # Sans parole, on baisse seulement ce qui dépasse : pas question de gonfler un bruit de fond.
+    return min(9.0, max(-14.0, ecart)) if parle else min(0.0, max(-14.0, ecart + 2))
+
+
 def conseil_duree(format_, duree):
     """Marge d'une seconde : TikTok rémunère au-delà d'une minute, pas à une minute pile."""
     if format_ == "tiktok-remunere":
@@ -240,11 +255,18 @@ def monter_un(dossier, short, analyse, caleur=None):
         list(groupe.map(rendre, enumerate(plans, 1)))
 
     morceaux, fondu = [], np.linspace(0, 1, 384, dtype="float32")[:, None]
-    for plan in plans:
+    precedent = None
+    for plan, scene in zip(plans, minutage["scenes"]):
         fichier = (cible / plan["fichier"]).with_suffix(".wav")
         son = sf.read(fichier, dtype="float32", always_2d=True)[0]
         attendu = plan["images"] * TAUX_SON // IPS
         son = np.pad(son[:attendu], ((0, max(0, attendu - len(son))), (0, 0)))
+        # Passage d'un volume à l'autre en 60 ms, pour ne pas l'entendre.
+        gain = 10 ** ((equilibrer(son, plan, bool(scene["mots"])) + plan["volume"]) / 20)
+        rampe = np.linspace(precedent or gain, gain, min(2880, len(son)), dtype="float32")[:, None]
+        son[:len(rampe)] *= rampe
+        son[len(rampe):] *= gain
+        precedent = gain
         # Fondu de 8 ms de chaque côté, pour éviter un clic à la coupe.
         son[:384] *= fondu
         son[-384:] *= fondu[::-1]
@@ -261,6 +283,23 @@ def monter_un(dossier, short, analyse, caleur=None):
     montage.assembler(cible, {**short, "style": style}, plans, minutage)
     export.exporter(cible, short, plans)
     return cible / "sortie" / "short.mp4"
+
+
+def miniature(dossier, analyse, extraits, chaine):
+    """Couverture commune à tous les shorts d'un même stream."""
+    import cartes
+    reglage = extraits.get("miniature")
+    if not reglage:
+        raise Erreur("Ajoute une partie « miniature » dans extraits.json.")
+    (dossier / "apercus").mkdir(exist_ok=True)
+    for nom in ("visage", "jeu"):
+        x, y, l, h = reglage[nom]["zone"]
+        montage.lancer(["-ss", reglage[nom]["instant"], "-i", analyse["source"], "-frames:v", 1,
+                        "-vf", f"crop=iw*{l}:ih*{h}:iw*{x}:ih*{y}", f"apercus/miniature-{nom}.png"], dossier)
+    cible = dossier / "miniature.png"
+    cartes.miniature(dossier / "apercus" / "miniature-visage.png", dossier / "apercus" / "miniature-jeu.png",
+                     reglage, chaine, cible)
+    return cible
 
 
 def apercu(dossier, analyse, instants):
@@ -282,6 +321,7 @@ def main():
     v = s.add_parser("apercu", help="extraire des images de la vidéo")
     v.add_argument("projet")
     v.add_argument("instants", type=float, nargs="+", help="en secondes")
+    s.add_parser("miniature", help="créer la couverture de la série").add_argument("projet")
     c = s.add_parser("couper", help="monter les shorts décrits dans extraits.json")
     c.add_argument("projet")
     c.add_argument("--seulement", metavar="NOM", help="ne refaire que ce short")
@@ -305,12 +345,16 @@ def main():
     if args.action == "apercu":
         return apercu(dossier, analyse, args.instants)
     extraits = lire(dossier / "extraits.json", "Décris-y les shorts à monter.")
-    shorts = extraits.get("shorts")
-    verifier(shorts, analyse)
     chaine = extraits.get("chaine") or (lire(REGLAGES, "").get("chaine") if REGLAGES.exists() else None)
     if chaine:
         if not chaine.get("nom"):
             raise Erreur("« chaine » doit avoir un « nom ».")
+    if args.action == "miniature":
+        print(f"Miniature prête : {miniature(dossier, analyse, extraits, chaine)}")
+        return
+    shorts = extraits.get("shorts")
+    verifier(shorts, analyse)
+    if chaine:
         shorts = [{"chaine": chaine, **x} for x in shorts]
     if args.seulement:
         shorts = [x for x in shorts if x["nom"] == args.seulement]

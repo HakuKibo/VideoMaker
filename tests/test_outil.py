@@ -127,6 +127,13 @@ class Derush(unittest.TestCase):
         self.assertEqual(plans[0]["images"], 60)
         self.assertEqual(minutage["scenes"][0]["mots"], [mot("Non", 1.0, 2.0)])
 
+    def test_equilibre_des_voix(self):
+        import numpy as np
+        fort, faible = np.full((48000, 2), 0.5, "float32"), np.full((48000, 2), 0.02, "float32")
+        self.assertAlmostEqual(derush.equilibrer(fort, {}, True), -14.0, places=1)
+        self.assertEqual(derush.equilibrer(faible, {}, True), 9.0)
+        self.assertEqual(derush.equilibrer(faible, {}, False), 0.0)
+
     def test_couleur_selon_la_voix(self):
         analyse = {"duree": 10, "volume": [-20.0] * 40, "mots": [mot("Oui", 1.0, 1.5), mot("Non", 4.0, 4.5)]}
         short = {"style": projet.STYLE_DEFAUT, "segments": [

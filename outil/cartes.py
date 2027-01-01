@@ -1,7 +1,7 @@
 """Cartes graphiques dessinées localement, quand aucune image ne convient."""
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont
 
 from projet import HAUTEUR, LARGEUR
 
@@ -35,6 +35,56 @@ def etiquette(chaine, chemin, grande=False):
     d.text(((largeur - b_haut[2]) / 2, ecart - b_haut[1]), haut, font=p_petit, fill=encre)
     d.text(((largeur - b_nom[2]) / 2, bande + marge * 0.7 - b_nom[1]), chaine["nom"], font=p_nom, fill=encre)
     image.save(chemin)
+
+
+def _remplir(image, largeur, hauteur):
+    echelle = max(largeur / image.width, hauteur / image.height)
+    image = image.resize((round(image.width * echelle), round(image.height * echelle)), Image.Resampling.LANCZOS)
+    x, y = (image.width - largeur) // 2, (image.height - hauteur) // 2
+    return image.crop((x, y, x + largeur, y + hauteur))
+
+
+def miniature(visage, jeu, reglage, chaine, chemin):
+    """Visage en haut, jeu en bas, titre à la jonction. Tout l'utile tient dans le 3:4 central des profils."""
+    jonction, fondu = 960, 260
+    fond = Image.new("RGB", (LARGEUR, HAUTEUR))
+    bas = _remplir(Image.open(jeu).convert("RGB"), LARGEUR, HAUTEUR - jonction + fondu // 2)
+    haut = _remplir(Image.open(visage).convert("RGB"), LARGEUR, jonction + fondu // 2)
+    haut = ImageEnhance.Brightness(haut.filter(ImageFilter.UnsharpMask(4, 90, 2))).enhance(reglage.get("lumiere", 1.3))
+    haut = ImageEnhance.Contrast(haut).enhance(1.1)
+    bas = ImageEnhance.Color(bas).enhance(1.25)
+    fond.paste(bas, (0, jonction - fondu // 2))
+    masque = Image.new("L", haut.size, 255)
+    d = ImageDraw.Draw(masque)
+    for i in range(fondu):
+        d.line((0, haut.height - fondu + i, LARGEUR, haut.height - fondu + i), fill=round(255 * (1 - i / fondu)))
+    fond.paste(haut, (0, 0), masque)
+
+    # Ombre douce derrière le titre : lisible sans bandeau ni cadre.
+    ombre = Image.new("L", (LARGEUR, HAUTEUR), 0)
+    ImageDraw.Draw(ombre).ellipse((-200, jonction - 300, LARGEUR + 200, jonction + 300), fill=190)
+    fond.paste("#08060F", (0, 0), ombre.filter(ImageFilter.GaussianBlur(110)))
+
+    d = ImageDraw.Draw(fond)
+    petit, grand = reglage["titre"], reglage.get("titre_fort", "")
+    y = jonction - 190
+    for texte, taille, couleur in ((petit, 120, "#FFFFFF"), (grand, 230, reglage.get("couleur", "#B44CFF"))):
+        if not texte:
+            continue
+        texte = texte.upper()
+        while (police := ImageFont.truetype(str(POLICE), taille)) and d.textlength(texte, font=police) > 960:
+            taille -= 4
+        b = d.textbbox((0, 0), texte, font=police)
+        d.text(((LARGEUR - b[2] - b[0]) / 2, y - b[1]), texte, font=police, fill=couleur,
+               stroke_width=max(6, taille // 16), stroke_fill="#08060F")
+        y += b[3] - b[1] + 44
+    if chaine:
+        logo = chemin.with_name("miniature-chaine.png")
+        etiquette({**chaine, "appel": f"En live sur {chaine.get('plateforme', 'Twitch')}"}, logo, grande=True)
+        image = Image.open(logo)
+        fond.paste(image, ((LARGEUR - image.width) // 2, 1660 - image.height), image)
+        logo.unlink()
+    fond.save(chemin)
 
 
 def _ajuster(dessin, texte, taille, largeur):

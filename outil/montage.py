@@ -1,5 +1,6 @@
 """Assemblage vidéo avec ffmpeg."""
 import json
+import re
 import shutil
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
@@ -116,6 +117,24 @@ def monter(dossier, short):
     return plans
 
 
+ADOUCIR = (  # micro trop fort : moins de graves sourds et d'aigus agressifs, cris contenus
+    "highpass=f=80,equalizer=f=3300:t=q:w=1.2:g=-3,deesser=i=0.35,"
+    "acompressor=threshold=-20dB:ratio=3.5:attack=4:release=140:knee=6"
+)
+
+
+def egaliser(entrees, graphe, dossier):
+    """Mesure le volume, puis l'amène à -14 LUFS par un gain fixe : aucun effet de pompe."""
+    commande = [ffmpeg(), "-hide_banner", "-nostats", *map(str, entrees), "-filter_complex",
+                f"{graphe},loudnorm=print_format=json[a]", "-map", "[a]", "-f", "null", "-"]
+    sortie = subprocess.run(commande, cwd=dossier, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    mesure = re.search(r'"input_i"\s*:\s*"(-?[\d.]+)"', sortie.stderr)
+    if not mesure:
+        raise Erreur("Mesure du volume impossible :\n" + sortie.stderr[-800:])
+    gain = -14 - float(mesure[1])
+    return f"{graphe},volume={gain:.2f}dB,aresample=192000,alimiter=limit=0.8:level=false:attack=3:release=60,aresample=48000[a]"
+
+
 def assembler(dossier, short, plans, minutage):
     """Colle les plans, ajoute la voix, la musique et les sous-titres."""
     sortie = dossier / "sortie"
@@ -133,13 +152,14 @@ def assembler(dossier, short, plans, minutage):
         entrees += ["-stream_loop", "-1", "-i", fichier_du_projet(dossier, musique)]
         volume = float(short.get("volume_musique", 0.18))
         son = (
-            "[1:a]aresample=48000,asplit[voix][cle];"
+            f"[1:a]aresample=48000,{ADOUCIR},asplit[voix][cle];"
             f"[2:a]aresample=48000,volume={volume}[fond];"
             "[fond][cle]sidechaincompress=threshold=0.03:ratio=6:release=350[bas];"
-            "[voix][bas]amix=inputs=2:duration=first:normalize=0,loudnorm=I=-14:TP=-1.5:LRA=11[a]"
+            "[voix][bas]amix=inputs=2:duration=first:normalize=0"
         )
     else:
-        son = "[1:a]loudnorm=I=-14:TP=-1.5:LRA=11[a]"
+        son = f"[1:a]aresample=48000,{ADOUCIR}"
+    son = egaliser(entrees, son, dossier)
     print("Assemblage final…", flush=True)
     total = sum(p["images"] for p in plans)
     if chaine := short.get("chaine"):
