@@ -125,7 +125,8 @@ def preparer(short, analyse, caleur=None):
                 "debut": depart, "fin": limite,
                 "mots": [{"mot": corriger(m["mot"], corrections),
                           "debut": round(max(depart, depart + (m["debut"] - a) / vitesse), 3),
-                          "fin": round(min(limite, depart + (m["fin"] - a) / vitesse), 3)}
+                          "fin": round(min(limite, depart + (m["fin"] - a) / vitesse), 3),
+                          **({"qui": "mate"} if segment.get("qui") == "mate" else {})}
                          for m in mots if a <= (m["debut"] + m["fin"]) / 2 < b],
             })
             plans.append({
@@ -181,6 +182,8 @@ def verifier(shorts, analyse):
         if not short.get("segments"):
             raise Erreur(f"{nom} : aucun segment.")
         for s in short["segments"]:
+            if s.get("qui", "streamer") not in ("streamer", "mate"):
+                raise Erreur(f"{nom} : « qui » vaut streamer ou mate, pas {s['qui']}.")
             if not 0.5 <= float(s.get("vitesse", 1)) <= 2:
                 raise Erreur(f"{nom} : « vitesse » doit être entre 0.5 et 2.")
             if not 0 <= float(s["debut"]) < float(s["fin"]) or float(s["debut"]) >= analyse["duree"]:

@@ -128,19 +128,24 @@ def heure(t):
 
 
 def ecrire_lisible(mots, volume, chemin):
-    """Une ligne par phrase, avec les secondes à recopier et les moments forts."""
+    """Une ligne par phrase, avec les secondes à recopier, les moments forts et les voix faibles."""
     _, fort = seuils(mots, volume)
 
+    def niveau(debut, fin):
+        return max(volume[int(debut / PAS):int(fin / PAS) + 1], default=-99)
+
+    voix = statistics.median(niveau(m["debut"], m["fin"]) for m in mots) if mots else 0
+
     def marque(debut, fin):
-        tranche = volume[int(debut / PAS):int(fin / PAS) + 1]
-        return " [SON FORT]" if tranche and max(tranche) >= fort else ""
+        return " [SON FORT]" if niveau(debut, fin) >= fort else ""
 
     lignes, phrase, precedent = [], [], 0.0
 
     def vider():
         if phrase:
             a, b = phrase[0]["debut"], phrase[-1]["fin"]
-            lignes.append(f"{a:.1f}-{b:.1f} ({heure(a)}) {' '.join(m['mot'] for m in phrase)}{marque(a, b)}")
+            lignes.append(f"{a:.1f}-{b:.1f} ({heure(a)}) {' '.join(m['mot'] for m in phrase)}{marque(a, b)}"
+                          + (" [AUTRE VOIX ?]" if niveau(a, b) < voix - 7 else ""))
             phrase.clear()
 
     for mot in [*mots, None]:

@@ -20,7 +20,9 @@ Les commandes se lancent depuis la racine du dépôt.
 
 Ajoute `--modele large-v3-turbo` pour une scène courte : c'est plus lent et nettement plus juste. Donne `--langue fr` si tu connais la langue. Ne force jamais une langue qui n'est pas parlée : le texte serait traduit.
 
-Lis ensuite `projets/nom/transcription.txt`. Chaque ligne donne les secondes, le texte, et `[SON FORT]` quand ça s'emballe.
+Lis ensuite `projets/nom/transcription.txt`. Chaque ligne donne les secondes, le texte, `[SON FORT]` quand ça s'emballe et `[AUTRE VOIX ?]` quand la voix est nettement plus faible que d'habitude.
+
+`[AUTRE VOIX ?]` n'est qu'un indice. Confirme sur la caméra : si la bouche du streamer est fermée pendant la phrase, c'est un coéquipier. Signale à la personne les phrases dont tu n'es pas sûr.
 
 ## 3. Choisir les moments
 
@@ -38,9 +40,8 @@ Dans `projets/nom/extraits.json` :
 {"shorts": [{
   "nom": "riche-55-secondes",
   "titre": "Riche pendant 55 secondes",
-  "accroche_ecran": "Riche pendant 55 secondes",
-  "style": {"accent": "#B44CFF", "fort": "#FF2D3D", "accroche": ["#FFFFFF", "#101010"], "taille": 112},
-  "mots_forts": ["perdu", "guerre"],
+  "accroche_ecran": "Riche pendant *55 secondes*",
+  "style": {"accent": "#B44CFF", "fort": "#FF2D3D", "mate": "#FF2D3D", "taille": 112},
   "cadrage": {"mode": "double", "part_haut": 0.35, "haut": [0.0, 0.33, 0.24, 0.24], "bas": [0.28, 0, 0.44, 0.9]},
   "segments": [
     {"debut": 216.4, "fin": 218.5, "image": 129.6, "texte": "Putain, on a perdu !"},
@@ -71,9 +72,11 @@ Ne coupe jamais une phrase au milieu, et ne garde pas un début de phrase suivi 
 Options d'un segment :
 
 - `texte` : le texte relu, affiché en sous-titre et recalé sur la voix. Relis toujours : la transcription se trompe sur le jargon. `""` n'affiche rien, utile pour une alerte ou une musique.
+- `qui` : `"mate"` si c'est un coéquipier qui parle. Ses mots prennent la couleur `mate`, ceux du streamer la couleur `accent`. La couleur dit qui parle, jamais quel mot est important. Un segment par voix.
 - `image` : la seconde d'où vient l'image, quand la voix vient d'ailleurs. Ne change pas le sens de ce qui s'est passé.
 - `vitesse` : de 0.5 à 2. N'écris jamais « ralenti » ou « accéléré » à l'écran.
 - `zoom` : 1.1 suffit pour appuyer un moment.
+- Le titre `accroche_ecran` se pose sur l'image, sans fond. La partie entre `*étoiles*` passe en grand, dans la couleur `fort`.
 - `fixe` : `true` coupe le zoom lent. Pour prolonger un plan sous une autre voix, mets `fixe` partout et fais suivre les `image` : la coupe devient invisible.
 - `silences` : `"garder"` empêche la coupe automatique des blancs. Un moment bruyant sans parole est toujours gardé.
 - `cadrage` : remplace celui du short pour ce plan, par exemple un visage plus serré.

@@ -41,4 +41,4 @@ Une scène fait une à deux phrases. Exemple complet : `exemples/poulpe/short.js
 
 - `texte` : ce qui est dit et affiché.
 - `prononciation` : la même phrase écrite comme elle se dit, seulement si la voix bute. Exemple : « Hadès » pour « Hades ».
-- `accroche_ecran` : 6 mots au maximum, affichés au début. Elle complète la voix, elle ne la répète pas.
+- `accroche_ecran` : 6 mots au maximum, affichés au début. Elle complète la voix, elle ne la répète pas. Entoure la partie forte d'étoiles : `Riche pendant *55 secondes*`.

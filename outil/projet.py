@@ -9,7 +9,7 @@ IMAGES = {".jpg", ".jpeg", ".png", ".webp"}
 
 VOIX_DEFAUT = {"nom": "ff_siwis", "vitesse": 1.1}
 STYLE_DEFAUT = {
-    "accent": "#FFD60A", "fort": "#FF2D3D", "accroche": ["#101010", "#FFFFFF"],
+    "accent": "#FFD60A", "fort": "#FF2D3D", "mate": "#FF2D3D",
     "taille": 124, "mots_par_ligne": 3, "majuscules": True,
 }
 

@@ -47,7 +47,11 @@ class SousTitres(unittest.TestCase):
             soustitres.ecrire_ass({"style": style}, minutage, Path(d) / "s.ass")
             texte = (Path(d) / "s.ass").read_text(encoding="utf-8")
         self.assertIn("110,110,1186,1\n", texte)
-        self.assertIn("&H00101010,&H00101010,&H00FFFFFF,&H00FFFFFF", texte)
+
+    def test_titre_sans_fond(self):
+        titre = soustitres._titre("Riche *55 secondes*", projet.STYLE_DEFAUT)
+        self.assertIn("RICHE\\N{\\fs", titre)
+        self.assertIn("&H3D2DFF&}55 SECONDES", titre)
 
     def test_temps(self):
         self.assertEqual(soustitres._temps(59.999), "0:01:00.00")
@@ -122,6 +126,17 @@ class Derush(unittest.TestCase):
         plans, minutage = derush.preparer({"segments": [{"debut": 1, "fin": 2, "vitesse": 0.5}]}, analyse)
         self.assertEqual(plans[0]["images"], 60)
         self.assertEqual(minutage["scenes"][0]["mots"], [mot("Non", 1.0, 2.0)])
+
+    def test_couleur_selon_la_voix(self):
+        analyse = {"duree": 10, "volume": [-20.0] * 40, "mots": [mot("Oui", 1.0, 1.5), mot("Non", 4.0, 4.5)]}
+        short = {"style": projet.STYLE_DEFAUT, "segments": [
+            {"debut": 1, "fin": 2}, {"debut": 4, "fin": 5, "qui": "mate"}]}
+        _, minutage = derush.preparer(short, analyse)
+        with tempfile.TemporaryDirectory() as d:
+            soustitres.ecrire_ass(short, minutage, Path(d) / "s.ass")
+            texte = (Path(d) / "s.ass").read_text(encoding="utf-8")
+        self.assertIn("{\\c&H0AD6FF&}OUI", texte)
+        self.assertIn("{\\c&H3D2DFF&}NON", texte)
 
     def test_zone_refusee(self):
         short = {"nom": "x", "segments": [{"debut": 0, "fin": 1}],
