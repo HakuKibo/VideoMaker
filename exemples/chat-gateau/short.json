@@ -1,0 +1,125 @@
+{
+  "titre": "Ce chat t'apprend à monter une vidéo",
+  "accroche_ecran": "",
+  "style": {
+    "accent": "#FFC53D",
+    "taille": 104
+  },
+  "scenes": [
+    {
+      "texte": "Ce chat veut voler un gâteau. Et toi, tu vas rester jusqu'au bout.",
+      "visuels": [
+        {
+          "fichier": "medias/animation.mp4",
+          "debut": 0
+        }
+      ]
+    },
+    {
+      "texte": "Pourquoi ? Parce qu'une bonne vidéo, c'est une question qui attend sa réponse. Ici : va-t-il s'en sortir ?",
+      "visuels": [
+        {
+          "fichier": "medias/animation.mp4",
+          "debut": 3.7
+        }
+      ]
+    },
+    {
+      "texte": "Regarde la mauvaise version. Il entre, et puis il marche, et puis il s'assoit. Tu t'ennuies, parce que rien ne le bloque.",
+      "visuels": [
+        {
+          "fichier": "medias/animation.mp4",
+          "debut": 9.6333
+        }
+      ]
+    },
+    {
+      "texte": "Alors, on arrête les « et puis ». On met des « mais » et des « donc ».",
+      "visuels": [
+        {
+          "fichier": "medias/animation.mp4",
+          "debut": 16.7667
+        }
+      ],
+      "prononciation": "Alors, on arrête les : et puis. On met des : mais, et des : donc."
+    },
+    {
+      "texte": "Il veut le gâteau, mais le chien dort devant. Donc il grimpe sur l'étagère. Mais l'étagère craque ! Donc il doit sauter.",
+      "visuels": [
+        {
+          "fichier": "medias/animation.mp4",
+          "debut": 20.1667
+        }
+      ]
+    },
+    {
+      "texte": "Là, tu as le pourquoi : il a faim. Et le comment : chaque problème l'oblige à trouver une idée.",
+      "visuels": [
+        {
+          "fichier": "medias/animation.mp4",
+          "debut": 27.3333
+        }
+      ]
+    },
+    {
+      "texte": "Ensuite, on passe au montage. On coupe tout ce qui ne sert pas : l'attente, les hésitations, les plans en double.",
+      "visuels": [
+        {
+          "fichier": "medias/animation.mp4",
+          "debut": 32.5333
+        }
+      ]
+    },
+    {
+      "texte": "On ajoute les sous-titres, pour ceux qui regardent sans le son.",
+      "visuels": [
+        {
+          "fichier": "medias/animation.mp4",
+          "debut": 38.9667
+        }
+      ]
+    },
+    {
+      "texte": "Et surtout, on ne montre pas la fin au début. Sinon, plus de question, donc plus de raison de rester.",
+      "visuels": [
+        {
+          "fichier": "medias/animation.mp4",
+          "debut": 42.2333
+        }
+      ]
+    },
+    {
+      "texte": "Et le chat, alors ? L'étagère tombe, le gâteau s'envole, et c'est le chien qui le mange. En entier.",
+      "visuels": [
+        {
+          "fichier": "medias/animation.mp4",
+          "debut": 48.1667
+        }
+      ]
+    },
+    {
+      "texte": "Le chat s'en sort, mais le ventre vide. Et toi, tu es resté jusqu'au bout.",
+      "visuels": [
+        {
+          "fichier": "medias/animation.mp4",
+          "debut": 53.9
+        }
+      ]
+    },
+    {
+      "texte": "Une question, des obstacles, une réponse. À toi de monter la tienne.",
+      "visuels": [
+        {
+          "fichier": "medias/animation.mp4",
+          "debut": 58
+        }
+      ]
+    }
+  ],
+  "voix": {
+    "nom": "ff_siwis",
+    "vitesse": 0.98
+  },
+  "musique": "medias/ambiance.mp3",
+  "volume_musique": 0.5
+}

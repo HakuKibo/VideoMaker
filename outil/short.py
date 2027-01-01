@@ -27,8 +27,10 @@ def nouveau(nom):
     print(dossier)
 
 
-def controler(dossier, short):
+def controler(dossier, short, voix_seule=False):
     erreurs, avis = projet.verifier(dossier, short)
+    if voix_seule:  # les médias peuvent être créés après la voix, pour se caler dessus
+        erreurs = [e for e in erreurs if "introuvable" not in e]
     for a in avis:
         print("À voir :", a)
     if erreurs:
@@ -56,7 +58,7 @@ def main():
         trouves = images.chercher(dossier, a.recherche, a.nombre)
         print("\n".join(f"medias/{t}" for t in trouves) or "Aucune image trouvée, essaie d'autres mots.")
         return
-    controler(dossier, short)
+    controler(dossier, short, a.action == "voix")
     if a.action == "verifier":
         print("short.json est correct.")
     if a.action in ("voix", "tout"):

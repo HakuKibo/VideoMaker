@@ -4,3 +4,6 @@ projets/
 *.mp4
 *.wav
 reglages.json
+!exemples/**/short.mp4
+exemples/**/sortie/
+exemples/**/medias/animation.mp4

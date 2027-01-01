@@ -29,6 +29,10 @@ ou, sans vidéo de départ :
 
 Claude te demande ton accord avant de monter.
 
+Exemple complet, avec sa vidéo : [le chat et le gâteau](exemples/chat-gateau).
+
+[![Le chat et le gâteau](exemples/chat-gateau/apercu.jpg)](exemples/chat-gateau/short.mp4)
+
 Pour essayer sans Claude, copie `exemples/poulpe` dans `projets/`, puis :
 
 ```
