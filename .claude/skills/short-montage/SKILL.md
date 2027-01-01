@@ -1,6 +1,6 @@
 ---
 name: short-montage
-description: Pour un short créé depuis un sujet : trouve les visuels, génère la voix et les sous-titres, puis monte un short à partir de short.json. À utiliser pour monter, refaire ou retoucher un short existant.
+description: Pour un short créé depuis un sujet, trouve les visuels, génère la voix et les sous-titres, puis monte un short à partir de short.json. À utiliser pour monter, refaire ou retoucher un short existant.
 ---
 
 # Monter le short

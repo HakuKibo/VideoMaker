@@ -162,6 +162,21 @@ class Projet(unittest.TestCase):
         self.assertEqual(projet.verifier(dossier, short), ([], []))
 
 
+class Skills(unittest.TestCase):
+    def test_renvois_codex_a_jour(self):
+        racine = Path(__file__).parent.parent
+        originaux = {f.parent.name: f.read_text(encoding="utf-8") for f in (racine / ".claude/skills").glob("*/SKILL.md")}
+        renvois = {f.parent.name: f.read_text(encoding="utf-8") for f in (racine / ".agents/skills").glob("*/SKILL.md")}
+        self.assertEqual(originaux.keys(), renvois.keys())
+        for nom, texte in originaux.items():
+            entete = texte.split("---")[1]
+            self.assertEqual(entete, renvois[nom].split("---")[1])
+            self.assertIn(f".claude/skills/{nom}/SKILL.md", renvois[nom])
+            # Un « : » dans une valeur rend l'en-tête YAML invalide : la skill serait ignorée.
+            for ligne in entete.strip().splitlines():
+                self.assertNotIn(": ", ligne.split(": ", 1)[1])
+
+
 class Images(unittest.TestCase):
     def test_credits_et_licences(self):
         adresses = []

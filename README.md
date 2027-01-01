@@ -1,12 +1,12 @@
 # VideoMaker
 
-Tu donnes une vidéo à Claude, il la dérushe et te rend des shorts verticaux sous-titrés, prêts à retoucher.
+Tu donnes une vidéo à Claude Code ou à Codex, il la dérushe et te rend des shorts verticaux sous-titrés, prêts à retoucher.
 
 Il sait aussi créer un short à partir d'un simple sujet.
 
 ## Installer
 
-Il faut Python 3.10 à 3.14 et [Claude Code](https://claude.com/claude-code).
+Il faut Python 3.10 à 3.14, et [Claude Code](https://claude.com/claude-code) ou [Codex](https://openai.com/codex/).
 
 ```
 git clone https://github.com/HakuKibo/VideoMaker
@@ -19,7 +19,7 @@ Sous Windows, la dernière ligne devient `.venv\Scripts\pip install -r requireme
 
 ## Utiliser
 
-Ouvre Claude Code dans ce dossier et écris :
+Ouvre Claude Code ou Codex dans ce dossier et écris :
 
 > Dérushe C:\Videos\live.mp4 et fais-moi un short
 
@@ -27,13 +27,20 @@ ou, sans vidéo de départ :
 
 > Fais un short sur les trois cœurs du poulpe
 
-Claude te demande ton accord avant de monter.
+L'assistant te demande ton accord avant de monter.
+
+### Avec Codex
+
+La compatibilité est prévue, mais pas encore testée dans Codex. Si ça bloque, ouvre une issue.
+
+- Si la skill ne se lance pas seule, appelle-la : `$derush` pour une vidéo, `$short` pour un sujet.
+- Codex peut demander ton accord pour accéder à Internet ou écrire hors du dossier. L'outil en a besoin à l'installation et au premier lancement, pour télécharger les modèles.
 
 Exemple complet, avec sa vidéo : [le chat et le gâteau](exemples/chat-gateau).
 
 [![Le chat et le gâteau](exemples/chat-gateau/apercu.jpg)](exemples/chat-gateau/short.mp4)
 
-Pour essayer sans Claude, copie `exemples/poulpe` dans `projets/`, puis :
+Pour essayer sans assistant, copie `exemples/poulpe` dans `projets/`, puis :
 
 ```
 .venv/bin/python outil/short.py tout projets/poulpe
