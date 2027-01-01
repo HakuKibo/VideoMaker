@@ -43,7 +43,7 @@ Dans `projets/nom/extraits.json` :
   "style": {"accent": "#B44CFF", "fort": "#FF2D3D", "mate": "#FF2D3D", "taille": 112},
   "cadrage": {"mode": "double", "part_haut": 0.35, "haut": [0.0, 0.33, 0.24, 0.24], "bas": [0.28, 0, 0.44, 0.9]},
   "segments": [
-    {"debut": 78.2, "fin": 79.7, "image": 128.3, "texte": "Ça va être la guerre, les gars !"},
+    {"debut": 5.7, "fin": 8.2, "texte": "Là, c'est la banque full, les gars !"},
     {"debut": 126.6, "fin": 133.9, "texte": "", "zoom": 1.05}
   ]
 }]}
@@ -51,12 +51,14 @@ Dans `projets/nom/extraits.json` :
 
 Construction :
 
-1. Ouvre sur l'action ou la tension, 1 à 3 secondes. Un extrait de la suite est permis, sans jamais dévoiler la fin : ni défaite, ni victoire, ni réaction finale. Le spectateur doit se demander ce qui va arriver.
-2. Reviens au début : le contexte en une phrase.
+1. Suis l'ordre de la scène. Aucun extrait de la suite au début, sauf si la personne le demande.
+2. Commence sur la première phrase qui pose l'enjeu et coupe tout ce qui la précède.
 3. Fais monter. Un plan dure 1 à 3 secondes, 5 au plus pendant une action.
 4. Le basculement, à vitesse normale et sans coupe.
 5. La chute reste entière : laisse la réplique et la réaction aller au bout, en un seul plan. Ne coupe pas pour gagner deux secondes.
 6. Termine sur une à deux secondes de respiration, avec l'étiquette de la chaîne.
+
+Si un teaser est demandé, il pose une vraie question sans donner la réponse : « le coffre va-t-il s'ouvrir ? ». Il doit se comprendre seul. Jamais une demi-seconde d'action sans contexte, ni défaite, ni victoire, ni réaction finale.
 
 Le but est de gagner un nouveau spectateur : il doit comprendre qui il regarde et où le retrouver.
 
